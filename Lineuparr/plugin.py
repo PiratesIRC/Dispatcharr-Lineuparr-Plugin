@@ -5,6 +5,7 @@ and fuzzy-matching IPTV streams to them.
 """
 
 import copy
+import hashlib
 import logging
 import json
 import csv
@@ -13,6 +14,7 @@ import re
 import time
 import fnmatch
 import threading
+import uuid
 from datetime import datetime, timedelta
 from glob import glob
 
@@ -240,11 +242,29 @@ class PluginConfig:
     # copied. operation_lock_files adds the old path during the rollout.
     OPERATION_LOCK_FILE = "/data/lineuparr_operation.lock"
     OPERATION_LOCK_TIMEOUT_MINUTES = 10
+    # How often a running loop moves its lock timestamp forward.
+    LOCK_REFRESH_SECONDS = 30
     # The usage reporter's directory: install id, send record and lock.
     USAGE_DATA_DIR = "/data/plugin_stats"
     # Newsflasharr attaches these reports, so they live in the shared folder it
     # reads. storage.bind sets the value; the reports module reads it at call time.
     REPORT_DIR = "/data/lineuparr_reports"
+
+    # Automatic Full Sync (issue #31). A separate file from STATE_FILE: that
+    # one is overwritten wholesale by several unrelated steps (e.g. the stream
+    # match step inside a Full Sync itself), so a scheduled-run marker written
+    # there would be clobbered before anyone saw it.
+    SCHEDULE_STATE_FILE = "/data/lineuparr_schedule_state.json"
+    # django-celery-beat PeriodicTask row name (must be unique) and the Celery
+    # task name it points at. Namespaced so they cannot collide with another
+    # plugin's schedule.
+    SCHEDULE_TASK_NAME = "Lineuparr: Automatic Full Sync"
+    SCHEDULED_TASK_CELERY_NAME = "lineuparr.scheduled_full_sync"
+    # A hash of whatever _reconcile_schedule last actually wrote to the
+    # PeriodicTask row, so it can skip that write (and the query it takes)
+    # on an action dispatch where nothing schedule-relevant changed, instead
+    # of hitting the database on every single plugin action.
+    SCHEDULE_RECONCILE_HASH_FILE = "/data/lineuparr_schedule_reconcile_hash.json"
 
     # Simplified category mapping: simplified name -> list of original categories to merge
     SIMPLIFIED_CATEGORIES = {
@@ -317,12 +337,17 @@ def _forward_task_progress(action_id, percent, message):
 class ProgressTracker:
     """Tracks operation progress with periodic logging."""
 
-    def __init__(self, total_items, action_id, logger):
+    def __init__(self, total_items, action_id, logger, keep_alive=None):
         self.total_items = max(total_items, 1)
+        # Called from update() while a long loop runs, to keep the operation
+        # lock fresh. It runs in the loop itself, not on a timer thread, because
+        # a busy loop under Dispatcharr's gevent workers can starve one.
+        self.keep_alive = keep_alive
         self.action_id = action_id
         self.logger = logger
         self.start_time = time.time()
         self.last_update_time = self.start_time
+        self.last_keep_alive = self.start_time
         # Adaptive interval: shorter for smaller jobs so they still show progress
         self.update_interval = 3 if total_items <= 50 else 5 if total_items <= 200 else 10
         self.processed_items = 0
@@ -336,6 +361,9 @@ class ProgressTracker:
     def update(self, items_processed=1):
         self.processed_items += items_processed
         now = time.time()
+        if self.keep_alive and now - self.last_keep_alive >= PluginConfig.LOCK_REFRESH_SECONDS:
+            self.last_keep_alive = now
+            self.keep_alive()
         if now - self.last_update_time >= self.update_interval:
             self.last_update_time = now
             elapsed = now - self.start_time
@@ -545,6 +573,11 @@ class Plugin:
     @property
     def fields(self):
         """Dynamically generate field definitions with current options."""
+        # Dispatcharr's own configured time zone, offered as this field's
+        # default so a fresh install schedules in the box's actual zone
+        # without the operator needing to already know its IANA name.
+        detected_timezone = self._detected_timezone()
+
         # Discover lineup files
         plugin_dir = os.path.dirname(__file__)
         lineup_options = []
@@ -816,6 +849,77 @@ class Plugin:
                 ],
                 "help_text": "A notification carries one attachment, so choosing both sends two emails per run.",
             },
+            # --- Section: Automation ---
+            {
+                "id": "_sec_automation",
+                "type": "info",
+                "label": "Automation",
+                "help_text": "Optionally run Full Sync on a schedule instead of only when you click it. Off by default. A scheduled run reuses the exact settings saved here at the time it fires, and takes a snapshot of them the next time any Lineuparr action runs after you save - including this settings page's own Validate Settings check - so save your settings and then run any action once to pick up a change. Because of that same skip-if-unchanged behavior, if the underlying schedule row is ever deleted outside this plugin (for example in the Django admin), it is not recreated until one of these settings actually changes - running any action with the same settings will not restore it. If another Lineuparr operation is already in progress when the scheduled time arrives, the scheduled run is skipped rather than overlapping it.",
+            },
+            {
+                "id": "auto_full_sync",
+                "label": "Automatic Full Sync",
+                "type": "select",
+                "default": "off",
+                "options": [
+                    {"value": "off", "label": "Off"},
+                    {"value": "daily", "label": "Daily"},
+                    {"value": "weekly", "label": "Weekly"},
+                    {"value": "monthly", "label": "Monthly"},
+                    {"value": "custom", "label": "Custom (cron expression)"},
+                ],
+                "help_text": "Run Full Sync automatically on this schedule. Uses the same process as the manual Full Sync button (groups, channels, stream matching, EPG matching, logo assignment). Monthly uses Sync Day Of Month below; Custom ignores Sync Time/Sync Day/Sync Day Of Month entirely and uses the Custom Cron Expression instead.",
+            },
+            {
+                "id": "auto_full_sync_time",
+                "label": "Sync Time",
+                "type": "string",
+                "default": "03:00",
+                "placeholder": "HH:MM (24-hour)",
+                "help_text": "Time of day the scheduled Full Sync runs, 24-hour HH:MM, in the Time Zone set below. Ignored while Automatic Full Sync is Off.",
+            },
+            {
+                "id": "auto_full_sync_timezone",
+                "label": "Time Zone",
+                "type": "string",
+                "default": detected_timezone,
+                "placeholder": "e.g. America/New_York, Europe/London",
+                "help_text": f"IANA time zone name Sync Time is interpreted in. Pre-filled with {detected_timezone}, detected from Dispatcharr's own configured time zone - change it if it is wrong, or if you want the schedule on a different zone than the server itself. If left blank, falls back to that same detected zone at the moment the schedule is saved (not necessarily UTC). A value that is not a real IANA name turns the schedule off until it is corrected, and Show Status reports it as not active.",
+            },
+            {
+                "id": "auto_full_sync_day",
+                "label": "Sync Day",
+                "type": "select",
+                "default": "monday",
+                "options": [
+                    {"value": "monday", "label": "Monday"},
+                    {"value": "tuesday", "label": "Tuesday"},
+                    {"value": "wednesday", "label": "Wednesday"},
+                    {"value": "thursday", "label": "Thursday"},
+                    {"value": "friday", "label": "Friday"},
+                    {"value": "saturday", "label": "Saturday"},
+                    {"value": "sunday", "label": "Sunday"},
+                ],
+                "help_text": "Day of the week the scheduled Full Sync runs. Only used when Automatic Full Sync is set to Weekly.",
+            },
+            {
+                "id": "auto_full_sync_day_of_month",
+                "label": "Sync Day Of Month",
+                "type": "number",
+                "default": 1,
+                "min": 1,
+                "max": 31,
+                "step": 1,
+                "help_text": "Day of the month the scheduled Full Sync runs, using Sync Time above. Only used when Automatic Full Sync is set to Monthly. A month shorter than this day (e.g. 31 in April) is simply skipped that month, same as standard cron behavior.",
+            },
+            {
+                "id": "auto_full_sync_cron",
+                "label": "Custom Cron Expression",
+                "type": "string",
+                "default": "",
+                "placeholder": "minute hour day-of-month month day-of-week, e.g. 0 3 * * 0",
+                "help_text": "Standard 5-field cron expression (minute, hour, day of month, month, day of week), evaluated in the Time Zone setting above. Only used when Automatic Full Sync is set to Custom - Sync Time, Sync Day and Sync Day Of Month are all ignored in that mode. Leave the other three fields alone and use this for anything the presets above cannot express, such as twice a day or a specific week of the month.",
+            },
             # --- Section: Advanced ---
             {
                 "id": "_sec_advanced",
@@ -914,6 +1018,14 @@ class Plugin:
         if built:
             settings = lineuparr_fields.legacy_settings(settings, built)
 
+        # Keep the Automatic Full Sync schedule in sync with current settings
+        # on every action, not just this one - see _reconcile_schedule for why.
+        # Never allowed to block or fail the action actually requested.
+        try:
+            self._reconcile_schedule(settings, logger)
+        except Exception as e:
+            logger.warning(f"{LOG_PREFIX} Automatic Full Sync schedule reconciliation failed: {e}")
+
         try:
             action_map = {
                 "validate_settings": self._validate_settings,
@@ -989,6 +1101,15 @@ class Plugin:
         the user can check progress on demand without reading the logs."""
         progress = load_progress(PluginConfig.PROGRESS_FILE)
         message = build_status_message(progress)
+
+        schedule_row = self._schedule_status_row(settings)
+        if schedule_row["Value"] != "Off":
+            line = f"{schedule_row['Setting']} ({schedule_row['Value']}): {schedule_row['Status']}"
+            if "WARNING" in schedule_row["Status"]:
+                message = f"{line}\n\n{message}"
+            else:
+                message += f"\n\n{line}"
+
         logger.info(f"{LOG_PREFIX} Status requested: {message.splitlines()[0]}")
         return {"status": "ok", "message": message}
 
@@ -1899,53 +2020,101 @@ class Plugin:
 
         return sorted(streams, key=get_quality_score)
 
-    def _acquire_lock(self, logger):
-        """Acquire the operation lock on every path it is kept at. True only if all were taken.
+    def _acquire_lock(self, logger, owner=None):
+        """Acquire the operation lock on every path it is kept at. Returns the
+        owner token (truthy) only if all were taken, else False.
 
-        The paths come from storage.operation_lock_files: the old /data path first, while the
-        rollout keeps it, then the data-directory path. A refusal on any of them stops the
-        operation, and a path already taken is released again.
+        The paths come from storage.operation_lock_files: the old /data path
+        first, while the rollout keeps it, then the data-directory path. A
+        refusal on any of them stops the operation, and a path already taken
+        is released again.
+
+        `owner=None` means "this is a new, independent operation": it always
+        gets a fresh token, which can never match what is already in a lock
+        file. A caller that already holds the lock (run_scheduled_full_sync)
+        passes its token down to each step, and a call made with that token
+        refreshes the same lock instead of being refused by it. The token is
+        passed explicitly because Dispatcharr runs every manual action through
+        one shared Plugin instance per worker, so neither the instance nor the
+        thread can tell a nested step from an unrelated action.
         """
+        token = owner or uuid.uuid4().hex
         taken = []
         for lock_file in storage.operation_lock_files(PluginConfig):
-            if not self._acquire_one_lock(lock_file, logger):
-                for path in taken:
-                    self._remove_lock_file(path, logger)
+            if not self._acquire_one_lock(lock_file, token, logger):
+                # With an inherited token the files belong to the outer caller,
+                # which releases them itself.
+                if not owner:
+                    for path in taken:
+                        self._remove_lock_file(path, token, logger)
                 return False
             taken.append(lock_file)
-        return True
+        return token
 
-    def _acquire_one_lock(self, lock_file, logger):
-        """Take one lock file with the timestamp protocol the previous release uses. True if taken."""
+    def _acquire_one_lock(self, lock_file, token, logger):
+        """Take one lock file under this token. True if taken."""
         try:
             if os.path.exists(lock_file):
                 with open(lock_file, 'r') as f:
                     lock_data = json.load(f)
-                lock_time = datetime.fromisoformat(lock_data.get('timestamp', ''))
-                elapsed = (datetime.now() - lock_time).total_seconds() / 60
-                if elapsed < PluginConfig.OPERATION_LOCK_TIMEOUT_MINUTES:
-                    logger.warning(f"{LOG_PREFIX} Operation locked (started {elapsed:.0f}m ago)")
-                    return False
-                logger.warning(f"{LOG_PREFIX} Stale lock detected ({elapsed:.0f}m old), overriding")
+                if lock_data.get('owner') != token:
+                    lock_time = datetime.fromisoformat(lock_data.get('timestamp', ''))
+                    elapsed = (datetime.now() - lock_time).total_seconds() / 60
+                    if elapsed < PluginConfig.OPERATION_LOCK_TIMEOUT_MINUTES:
+                        logger.warning(f"{LOG_PREFIX} Operation locked (last active {elapsed:.0f}m ago)")
+                        return False
+                    logger.warning(f"{LOG_PREFIX} Stale lock detected ({elapsed:.0f}m old), overriding")
 
-            os.makedirs(os.path.dirname(lock_file), exist_ok=True)
-            tmp = lock_file + ".tmp"
-            with open(tmp, 'w') as f:
-                json.dump({"timestamp": datetime.now().isoformat(), "action": "lineuparr"}, f)
-            os.replace(tmp, lock_file)
+            self._write_lock_file(lock_file, token)
             return True
         except Exception as e:
             logger.error(f"{LOG_PREFIX} Failed to acquire lock: {e}")
             return False
 
-    def _release_lock(self, logger):
-        """Release the operation lock on every path it is kept at."""
-        for lock_file in storage.operation_lock_files(PluginConfig):
-            self._remove_lock_file(lock_file, logger)
+    @staticmethod
+    def _write_lock_file(lock_file, owner):
+        os.makedirs(os.path.dirname(lock_file), exist_ok=True)
+        tmp = lock_file + ".tmp"
+        with open(tmp, 'w') as f:
+            json.dump({"timestamp": datetime.now().isoformat(), "action": "lineuparr", "owner": owner}, f)
+        os.replace(tmp, lock_file)
 
-    def _remove_lock_file(self, lock_file, logger):
+    @staticmethod
+    def _lock_file_owner(lock_file):
+        """The owner token recorded in a lock file, or None when the file is
+        missing, unreadable or was written without one."""
         try:
-            if os.path.exists(lock_file):
+            with open(lock_file, 'r') as f:
+                return json.load(f).get('owner')
+        except Exception:
+            return None
+
+    def _refresh_lock(self, token, logger):
+        """Move the lock timestamp forward so a long step does not read as
+        stale. Only a file this token still owns is rewritten. Never raises."""
+        for lock_file in storage.operation_lock_files(PluginConfig):
+            try:
+                if self._lock_file_owner(lock_file) == token:
+                    self._write_lock_file(lock_file, token)
+            except Exception as e:
+                logger.warning(f"{LOG_PREFIX} Failed to refresh lock: {e}")
+
+    def _release_lock(self, logger, token, inherited_owner=None):
+        """Release the operation lock on every path where this token owns it.
+
+        `inherited_owner` is this same caller's own lock_owner parameter, not
+        what _acquire_lock returned. When it is set, this call was a nested
+        step of an operation an outer caller holds the lock for, and that
+        caller removes the files once its own work is done.
+        """
+        if inherited_owner:
+            return
+        for lock_file in storage.operation_lock_files(PluginConfig):
+            self._remove_lock_file(lock_file, token, logger)
+
+    def _remove_lock_file(self, lock_file, token, logger):
+        try:
+            if os.path.exists(lock_file) and self._lock_file_owner(lock_file) == token:
                 os.remove(lock_file)
         except Exception as e:
             logger.error(f"{LOG_PREFIX} Failed to release lock: {e}")
@@ -2534,6 +2703,361 @@ class Plugin:
         except Exception as e:
             logger.error(f"{LOG_PREFIX} Failed to save state: {e}")
 
+    def _save_schedule_state(self, state_data, logger):
+        """Save the last Automatic Full Sync outcome atomically, for Validate
+        Settings / Plugin Status to show. A separate file from STATE_FILE:
+        that one is overwritten wholesale by several unrelated steps (the
+        stream-match step inside a Full Sync included), so a scheduled-run
+        marker written there would be clobbered before anyone saw it."""
+        try:
+            os.makedirs(os.path.dirname(PluginConfig.SCHEDULE_STATE_FILE), exist_ok=True)
+            tmp = PluginConfig.SCHEDULE_STATE_FILE + ".tmp"
+            with open(tmp, 'w') as f:
+                json.dump(state_data, f, indent=2)
+            os.replace(tmp, PluginConfig.SCHEDULE_STATE_FILE)
+        except Exception as e:
+            logger.error(f"{LOG_PREFIX} Failed to save schedule state: {e}")
+
+    @staticmethod
+    def _load_schedule_state():
+        """Last recorded Automatic Full Sync outcome, or None if it has
+        never run (or the file cannot be read)."""
+        try:
+            with open(PluginConfig.SCHEDULE_STATE_FILE, 'r') as f:
+                return json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            return None
+
+    # Weekly Sync Day setting value -> the 3-letter form CrontabSchedule's
+    # day_of_week expects.
+    _SCHEDULE_DAY_TO_CRON = {
+        "monday": "mon", "tuesday": "tue", "wednesday": "wed", "thursday": "thu",
+        "friday": "fri", "saturday": "sat", "sunday": "sun",
+    }
+
+    @staticmethod
+    def _detected_timezone():
+        """Dispatcharr's own configured time zone, as a best-effort guess for
+        the Time Zone field's default - so a fresh install of this plugin
+        schedules in the box's actual zone without the operator having to
+        already know its IANA name. Never authoritative: whatever is actually
+        saved in settings always wins once the operator touches the field.
+
+        Reads core.models.CoreSettings.get_system_time_zone() first - the
+        same source progress_status.py's _display_tz() already uses -
+        rather than Django's settings.TIME_ZONE. Dispatcharr pins that
+        Django setting (and the container's $TZ) to UTC regardless of the
+        admin-configured zone, so checking it first always returned "UTC":
+        a valid IANA name, so the function returned right there without
+        ever reaching CoreSettings or DISPATCHARR_TIME_ZONE. Measured live
+        on a container whose system time zone was America/Chicago -
+        Django's TIME_ZONE still read "UTC", silently scheduling the
+        default 03:00 sync at 22:00 Central instead."""
+        try:
+            from core.models import CoreSettings
+            tz = CoreSettings.get_system_time_zone()
+            if tz:
+                import zoneinfo
+                zoneinfo.ZoneInfo(tz)  # raises if not a real IANA name
+                return tz
+        except Exception:
+            pass
+
+        tz = os.environ.get("DISPATCHARR_TIME_ZONE")
+        if tz:
+            try:
+                import zoneinfo
+                zoneinfo.ZoneInfo(tz)
+                return tz
+            except Exception:
+                pass
+
+        return "UTC"
+
+    def _build_schedule(self, settings, mode):
+        """Validate the Automatic Full Sync settings for an enabled mode.
+
+        Returns (schedule, None), where schedule holds the crontab fields, the
+        time zone and a readable description, or (None, reason) when a value is
+        invalid. Reads settings only, so _reconcile_schedule and the status row
+        agree on what counts as invalid.
+        """
+        if mode not in ("daily", "weekly", "monthly", "custom"):
+            return None, f"unrecognized mode '{mode}'"
+
+        # Explicit, not inferred from the server/container: relying on
+        # whatever django-celery-beat's CrontabSchedule defaults to (which is
+        # not guaranteed to be the box's local time - it can be UTC) silently
+        # runs the sync at the wrong hour, which is exactly what happened
+        # testing this against a real install with DISPATCHARR_TIME_ZONE set
+        # to America/New_York: the schedule fired on UTC time instead.
+        tz_str = (settings.get("auto_full_sync_timezone") or "").strip() or self._detected_timezone()
+        try:
+            import zoneinfo
+            zoneinfo.ZoneInfo(tz_str)
+        except (zoneinfo.ZoneInfoNotFoundError, KeyError, ValueError):
+            return None, (
+                f"unrecognized Time Zone '{tz_str}' "
+                f"(use an IANA name such as 'America/New_York')"
+            )
+
+        if mode == "custom":
+            cron_str = (settings.get("auto_full_sync_cron") or "").strip()
+            fields = cron_str.split()
+            if len(fields) != 5:
+                return None, (
+                    f"Custom Cron Expression '{cron_str}' must have exactly "
+                    f"5 fields (minute hour day-of-month month day-of-week)"
+                )
+            minute_f, hour_f, dom_f, month_f, dow_f = fields
+            try:
+                # celery's own crontab parser validates each field's syntax
+                # and range without needing a live app/broker - use it as a
+                # dry-run check before writing anything to the database.
+                from celery.schedules import crontab as _crontab_validator
+                _crontab_validator(minute=minute_f, hour=hour_f, day_of_month=dom_f,
+                                   month_of_year=month_f, day_of_week=dow_f)
+            except Exception as e:
+                return None, (
+                    f"invalid Custom Cron Expression "
+                    f"'{cron_str}': {e}"
+                )
+            minute, hour, day_of_month, month_of_year, day_of_week = minute_f, hour_f, dom_f, month_f, dow_f
+            when = f"custom '{cron_str}' {tz_str}"
+        else:
+            time_str = (settings.get("auto_full_sync_time") or "03:00").strip()
+            try:
+                hour_str, minute_str = time_str.split(":", 1)
+                hour, minute = int(hour_str), int(minute_str)
+                if not (0 <= hour <= 23 and 0 <= minute <= 59):
+                    raise ValueError
+            except ValueError:
+                return None, (
+                    f"invalid Sync Time '{time_str}' "
+                    f"(expected 24-hour HH:MM)"
+                )
+            minute, hour = str(minute), str(hour)
+            month_of_year = "*"
+
+            if mode == "weekly":
+                day = (settings.get("auto_full_sync_day") or "monday").strip().lower()
+                day_of_week = self._SCHEDULE_DAY_TO_CRON.get(day)
+                if not day_of_week:
+                    return None, f"invalid Sync Day '{day}'"
+                day_of_month = "*"
+                when = f"weekly at {time_str} {tz_str} on {day}"
+            elif mode == "monthly":
+                dom_raw = settings.get("auto_full_sync_day_of_month", 1)
+                try:
+                    dom_int = int(dom_raw)
+                    if not (1 <= dom_int <= 31):
+                        raise ValueError
+                except (TypeError, ValueError):
+                    return None, (
+                        f"invalid Sync Day Of Month '{dom_raw}' "
+                        f"(expected 1-31)"
+                    )
+                day_of_week = "*"
+                day_of_month = str(dom_int)
+                when = f"monthly at {time_str} {tz_str} on day {dom_int}"
+            else:  # daily
+                day_of_week = "*"
+                day_of_month = "*"
+                when = f"daily at {time_str} {tz_str}"
+
+        return {
+            "minute": str(minute), "hour": str(hour), "day_of_week": str(day_of_week),
+            "day_of_month": str(day_of_month), "month_of_year": str(month_of_year),
+            "timezone": tz_str, "when": when,
+        }, None
+
+    def _reconcile_schedule(self, settings, logger):
+        """Create, update or remove the Automatic Full Sync periodic task so
+        it matches the current settings.
+
+        Called at the top of every action dispatch (see run()), not only
+        when settings are saved: Dispatcharr's plugin API gives a plugin no
+        "settings changed" hook, so the only way to notice a change is the
+        next time any of the plugin's own code runs at all. This is also why
+        the scheduled task's settings snapshot lives in the PeriodicTask row
+        itself (its `kwargs`) rather than being read live - a Celery task run
+        by beat has no access to "whatever is currently saved in the settings
+        UI", only what was written here. That snapshot self-refreshes the
+        same way, on the next action, with no separate "Apply Schedule"
+        button needed.
+
+        When the settings are invalid, any existing schedule is removed, so a
+        run never fires on settings the user has since replaced. The reason is
+        saved for the status row, as it is when the schedule cannot be written.
+        An invalid value is logged and does not raise; a database failure
+        raises to run(), which logs it and carries on with the action.
+        """
+        mode = (settings.get("auto_full_sync") or "off").strip().lower()
+
+        try:
+            from django_celery_beat.models import PeriodicTask, CrontabSchedule
+        except ImportError:
+            if mode != "off":
+                reason = "django-celery-beat is not installed"
+                logger.warning(f"{LOG_PREFIX} Automatic Full Sync is set to '{mode}' but {reason}, so it cannot run.")
+                self._save_reconcile_state(None, reason)
+            return
+
+        if mode == "off":
+            off_hash = self._reconcile_hash("off")
+            if self._load_reconcile_hash() == off_hash:
+                return  # already off as of the last reconcile - nothing to query
+            deleted, _ = PeriodicTask.objects.filter(name=PluginConfig.SCHEDULE_TASK_NAME).delete()
+            if deleted:
+                logger.info(f"{LOG_PREFIX} Automatic Full Sync turned off; removed its schedule.")
+            self._save_reconcile_state(off_hash)
+            return
+
+        schedule_spec, reason = self._build_schedule(settings, mode)
+        if reason:
+            logger.warning(f"{LOG_PREFIX} Automatic Full Sync is not active: {reason}")
+            inactive_hash = self._reconcile_hash({"inactive": reason})
+            if self._load_reconcile_hash() == inactive_hash:
+                return  # the schedule was already removed for this reason
+            PeriodicTask.objects.filter(name=PluginConfig.SCHEDULE_TASK_NAME).delete()
+            self._save_reconcile_state(inactive_hash, reason)
+            return
+
+        tz_str = schedule_spec.pop("timezone")
+        when = schedule_spec.pop("when")
+
+        # The DB write below (and the query it takes) is only needed when it
+        # would actually change something. kwargs carries the full settings
+        # snapshot, so the hash has to cover settings too, not just the
+        # crontab fields - otherwise an unrelated settings change (e.g. a
+        # lineup file swap) would never refresh what the scheduled run
+        # itself sees next time it fires.
+        reconcile_hash = self._reconcile_hash({
+            "mode": mode, **schedule_spec, "tz": tz_str, "settings": settings,
+        })
+        if self._load_reconcile_hash() == reconcile_hash:
+            return  # nothing that would change the PeriodicTask row - skip the query
+
+        try:
+            schedule, _ = CrontabSchedule.objects.get_or_create(timezone=tz_str, **schedule_spec)
+            task, created = PeriodicTask.objects.update_or_create(
+                name=PluginConfig.SCHEDULE_TASK_NAME,
+                defaults={
+                    "crontab": schedule,
+                    "interval": None,
+                    "task": PluginConfig.SCHEDULED_TASK_CELERY_NAME,
+                    "queue": "dvr",
+                    "enabled": True,
+                    "kwargs": json.dumps({"settings": dict(settings)}),
+                    "description": "Lineuparr Automatic Full Sync",
+                },
+            )
+        except Exception as e:
+            self._save_reconcile_state(None, f"could not create the schedule: {e}")
+            # Best effort: an older schedule must not keep running while the
+            # status says this one is not active.
+            try:
+                PeriodicTask.objects.filter(name=PluginConfig.SCHEDULE_TASK_NAME).delete()
+            except Exception:
+                pass
+            raise
+        if created:
+            logger.info(f"{LOG_PREFIX} Automatic Full Sync scheduled: {when}")
+        self._save_reconcile_state(reconcile_hash)
+
+    @staticmethod
+    def _reconcile_hash(value):
+        """Stable hash of whatever _reconcile_schedule is about to write (or
+        delete), so a later call with an identical value can tell nothing
+        changed without touching the database."""
+        return hashlib.sha256(
+            json.dumps(value, sort_keys=True, default=str).encode()
+        ).hexdigest()
+
+    @staticmethod
+    def _load_reconcile_state():
+        try:
+            with open(PluginConfig.SCHEDULE_RECONCILE_HASH_FILE, 'r') as f:
+                state = json.load(f)
+            return state if isinstance(state, dict) else {}
+        except Exception:
+            return {}
+
+    def _load_reconcile_hash(self):
+        return self._load_reconcile_state().get('hash')
+
+    @staticmethod
+    def _save_reconcile_state(value, error=None):
+        """Record what the last reconcile wrote, and why the schedule is not
+        active when it is not. A None hash makes the next call try again."""
+        try:
+            hash_file = PluginConfig.SCHEDULE_RECONCILE_HASH_FILE
+            os.makedirs(os.path.dirname(hash_file), exist_ok=True)
+            tmp = hash_file + ".tmp"
+            with open(tmp, 'w') as f:
+                json.dump({"hash": value, "error": error}, f)
+            os.replace(tmp, hash_file)
+        except Exception:
+            pass  # a failure to persist this just means the next call reconciles again, not a correctness issue
+
+    def _schedule_status_row(self, settings):
+        """One results-table row summarizing Automatic Full Sync, for
+        Validate Settings and Plugin Status. Never raises - a broken
+        schedule read must not stop either report from finishing."""
+        mode = (settings.get("auto_full_sync") or "off").strip().lower()
+        if mode == "off":
+            return {"Setting": "Automatic Full Sync", "Value": "Off", "Status": "OK"}
+
+        tz_display = settings.get('auto_full_sync_timezone') or self._detected_timezone()
+        if mode == "custom":
+            when = f"custom '{settings.get('auto_full_sync_cron', '')}' {tz_display}"
+        else:
+            when = f"{mode} at {settings.get('auto_full_sync_time', '03:00')} {tz_display}"
+            if mode == "weekly":
+                when += f" on {settings.get('auto_full_sync_day', 'monday')}"
+            elif mode == "monthly":
+                when += f" on day {settings.get('auto_full_sync_day_of_month', 1)}"
+
+        # "WARNING" in a status is what makes Validate Settings repeat the row
+        # in its message, not only in the results table.
+        try:
+            _, reason = self._build_schedule(settings, mode)
+            reason = reason or self._load_reconcile_state().get("error")
+        except Exception as e:
+            reason = f"could not check the schedule: {e}"
+        if reason:
+            return {
+                "Setting": "Automatic Full Sync",
+                "Value": when,
+                "Status": f"WARNING: not active - {reason[:120]}",
+            }
+
+        try:
+            last = self._load_schedule_state()
+        except Exception:
+            last = None
+
+        if not last:
+            return {"Setting": "Automatic Full Sync", "Value": when, "Status": "OK (has not run yet)"}
+
+        status = last.get("status", "unknown")
+        ran_at = last.get("ran_at", "unknown time")
+        # Saved in the server process's clock (UTC in Dispatcharr). Shown in the
+        # configured time zone, with its name, to match the schedule beside it.
+        try:
+            ran_at = format_local_timestamp(datetime.fromisoformat(ran_at).timestamp())
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass  # an unreadable value is shown as it was saved
+        # Capped: this row gets appended to the Plugin Status toast message,
+        # which Dispatcharr's own UI cuts at roughly 280 characters, so an
+        # uncapped exception message here could push the "Automatic Full
+        # Sync" line itself out of what is shown.
+        detail = last.get("message", "")[:80]
+        summary = f"Last run {ran_at}: {status}" + (f" - {detail}" if detail else "")
+        if status in ("error", "warning"):
+            summary = f"WARNING: {summary}"
+        return {"Setting": "Automatic Full Sync", "Value": when, "Status": summary}
+
     def _trigger_frontend_refresh(self, logger):
         """Tell the Dispatcharr UI to refetch the channel list.
 
@@ -2750,6 +3274,9 @@ class Plugin:
         except Exception as e:
             results.append({"Setting": "Database", "Value": "", "Status": f"ERROR: {e}"})
             errors += 1
+
+        # Automatic Full Sync
+        results.append(self._schedule_status_row(settings))
 
         warn_details = [r["Setting"] + ": " + r["Status"] for r in results if "WARNING" in r.get("Status", "")]
         status = "ok" if errors == 0 else "error"
@@ -3114,54 +3641,68 @@ class Plugin:
         old_group.save(update_fields=["name"])
         logger.info(f"{LOG_PREFIX} Renamed group '{old_name}' to '{new_name}' (ID: {old_group.id})")
 
-    def _sync_groups(self, settings, logger):
-        """Create/update ChannelGroups from lineup categories."""
-        dry_run = settings.get("dry_run_mode", False)
-        lineup = self._load_lineup(settings, logger)
-        prefix = self._get_group_prefix(settings, lineup)
-        rate_limiter = SmartRateLimiter(settings.get("rate_limiting", PluginConfig.DEFAULT_RATE_LIMITING))
+    def _sync_groups(self, settings, logger, lock_owner=None):
+        """Create/update ChannelGroups from lineup categories.
 
-        if PluginConfig.SINGLE_GROUP_CATEGORY in lineup["categories"]:
-            self._migrate_single_group_name(prefix, dry_run, logger)
+        Takes the operation lock like the other destructive actions
+        (_do_sync_channels, the three _do_apply_* steps): without it, this
+        step of a scheduled Full Sync could run at the same time as a
+        manual action touching the same ChannelGroup rows. lock_owner is
+        set only when a caller that already holds the lock (_do_full_sync)
+        is calling this as one of its own steps; see _acquire_lock.
+        """
+        lock = self._acquire_lock(logger, owner=lock_owner)
+        if not lock:
+            return {"status": "error", "error": "Another operation is in progress. Try again later."}
+        try:
+            dry_run = settings.get("dry_run_mode", False)
+            lineup = self._load_lineup(settings, logger)
+            prefix = self._get_group_prefix(settings, lineup)
+            rate_limiter = SmartRateLimiter(settings.get("rate_limiting", PluginConfig.DEFAULT_RATE_LIMITING))
 
-        created = 0
-        existed = 0
+            if PluginConfig.SINGLE_GROUP_CATEGORY in lineup["categories"]:
+                self._migrate_single_group_name(prefix, dry_run, logger)
 
-        for category in lineup["categories"]:
-            group_name = self._make_group_name(prefix, category)
+            created = 0
+            existed = 0
 
-            if dry_run:
-                exists = ChannelGroup.objects.filter(name=group_name).exists()
-                if exists:
-                    existed += 1
+            for category in lineup["categories"]:
+                group_name = self._make_group_name(prefix, category)
+
+                if dry_run:
+                    exists = ChannelGroup.objects.filter(name=group_name).exists()
+                    if exists:
+                        existed += 1
+                    else:
+                        created += 1
+                        logger.info(f"{LOG_PREFIX} [DRY RUN] Would create group: '{group_name}'")
                 else:
-                    created += 1
-                    logger.info(f"{LOG_PREFIX} [DRY RUN] Would create group: '{group_name}'")
-            else:
-                group, was_created = ChannelGroup.objects.get_or_create(name=group_name)
-                if was_created:
-                    created += 1
-                    logger.info(f"{LOG_PREFIX} Created group: '{group_name}' (ID: {group.id})")
-                else:
-                    existed += 1
+                    group, was_created = ChannelGroup.objects.get_or_create(name=group_name)
+                    if was_created:
+                        created += 1
+                        logger.info(f"{LOG_PREFIX} Created group: '{group_name}' (ID: {group.id})")
+                    else:
+                        existed += 1
 
-            rate_limiter.wait()
+                rate_limiter.wait()
 
-        if not dry_run:
-            self._trigger_frontend_refresh(logger)
+            if not dry_run:
+                self._trigger_frontend_refresh(logger)
 
-        prefix_str = " (dry run)" if dry_run else ""
-        return {
-            "status": "ok",
-            "message": f"Groups synced{prefix_str}: {created} created, {existed} already existed.",
-        }
+            prefix_str = " (dry run)" if dry_run else ""
+            return {
+                "status": "ok",
+                "message": f"Groups synced{prefix_str}: {created} created, {existed} already existed.",
+            }
+        finally:
+            self._release_lock(logger, lock, inherited_owner=lock_owner)
 
-    def _sync_channels(self, settings, logger):
+    def _sync_channels(self, settings, logger, lock_owner=None):
         """Create channels from lineup and assign to groups.
         Runs as daemon thread to avoid HTTP timeout."""
         # When called from _do_full_sync (already in a thread), run inline
         if self._runs_nested():
-            return self._do_sync_channels(settings, logger)
+            return self._do_sync_channels(settings, logger, lock_owner=lock_owner)
 
         # Calculate initial ETA estimate
         total_channels = 0
@@ -3203,125 +3744,140 @@ class Plugin:
                 "message": f"❌ Sync channels error: {e}"
             })
 
-    def _do_sync_channels(self, settings, logger):
-        """Core sync channels logic."""
-        dry_run = settings.get("dry_run_mode", False)
-        lineup = self._load_lineup(settings, logger)
-        prefix = self._get_group_prefix(settings, lineup)
-        rate_limiter = SmartRateLimiter(settings.get("rate_limiting", PluginConfig.DEFAULT_RATE_LIMITING))
-        assigner = self._init_assigner_state(settings)
+    def _do_sync_channels(self, settings, logger, lock_owner=None):
+        """Core sync channels logic.
 
-        # Sync Channels builds its own group lookup below rather than going
-        # through _sync_groups, so it needs this same migration call: without
-        # it, a lineup using Category Detail = "none" whose only prior sync
-        # was ever via this button (there is no Sync Groups button in the
-        # UI) would never see its pre-fix "<prefix>: All" group renamed, and
-        # get_or_create just below would create a second "<prefix>" group
-        # instead, orphaning the channels already on the old one.
-        if PluginConfig.SINGLE_GROUP_CATEGORY in lineup["categories"]:
-            self._migrate_single_group_name(prefix, dry_run, logger)
+        Takes the operation lock like _sync_groups and the three
+        _do_apply_* steps: without it, this step of a scheduled Full Sync
+        could run at the same time as a manual action touching the same
+        Channel/ChannelGroup rows. lock_owner is set only when a caller
+        that already holds the lock (_do_full_sync) is calling this as one
+        of its own steps; see _acquire_lock.
+        """
+        lock = self._acquire_lock(logger, owner=lock_owner)
+        if not lock:
+            return {"status": "error", "error": "Another operation is in progress. Try again later."}
+        try:
+            dry_run = settings.get("dry_run_mode", False)
+            lineup = self._load_lineup(settings, logger)
+            prefix = self._get_group_prefix(settings, lineup)
+            rate_limiter = SmartRateLimiter(settings.get("rate_limiting", PluginConfig.DEFAULT_RATE_LIMITING))
+            assigner = self._init_assigner_state(settings)
 
-        # Ensure groups exist
-        existing_groups = {g['name']: g['id'] for g in ChannelGroup.objects.all().values('id', 'name')}
-        for category in lineup["categories"]:
-            group_name = self._make_group_name(prefix, category)
-            if group_name not in existing_groups:
-                if dry_run:
-                    logger.info(f"{LOG_PREFIX} [DRY RUN] Group '{group_name}' does not exist, would need sync_groups first")
-                    return {"status": "error", "error": f"Group '{group_name}' does not exist. Run 'Sync Groups' first."}
-                else:
-                    group, _ = ChannelGroup.objects.get_or_create(name=group_name)
-                    existing_groups[group_name] = group.id
-                    logger.info(f"{LOG_PREFIX} Auto-created group: '{group_name}'")
+            # Sync Channels builds its own group lookup below rather than going
+            # through _sync_groups, so it needs this same migration call: without
+            # it, a lineup using Category Detail = "none" whose only prior sync
+            # was ever via this button (there is no Sync Groups button in the
+            # UI) would never see its pre-fix "<prefix>: All" group renamed, and
+            # get_or_create just below would create a second "<prefix>" group
+            # instead, orphaning the channels already on the old one.
+            if PluginConfig.SINGLE_GROUP_CATEGORY in lineup["categories"]:
+                self._migrate_single_group_name(prefix, dry_run, logger)
 
-        created = 0
-        updated = 0
-        unchanged = 0
-        failed = 0
-        synced_channel_ids = []
-
-        total_channels = sum(len(v) for v in lineup["categories"].values())
-        progress = ProgressTracker(total_channels, "sync_channels", logger)
-
-        for category, channels in lineup["categories"].items():
-            group_name = self._make_group_name(prefix, category)
-            group_id = existing_groups[group_name]
-
-            for entry in channels:
-                ch_name = entry["name"]
-                ch_number = self._get_channel_number(settings, entry, assigner)
-
-                try:
+            # Ensure groups exist
+            existing_groups = {g['name']: g['id'] for g in ChannelGroup.objects.all().values('id', 'name')}
+            for category in lineup["categories"]:
+                group_name = self._make_group_name(prefix, category)
+                if group_name not in existing_groups:
                     if dry_run:
-                        existing = Channel.objects.filter(name=ch_name, channel_group_id=group_id).values('id', 'channel_number').first()
-                        if existing:
-                            synced_channel_ids.append(existing['id'])
-                            if ch_number is not None and existing['channel_number'] != ch_number:
-                                updated += 1
-                            else:
-                                unchanged += 1
-                        else:
-                            created += 1
+                        logger.info(f"{LOG_PREFIX} [DRY RUN] Group '{group_name}' does not exist, would need sync_groups first")
+                        return {"status": "error", "error": f"Group '{group_name}' does not exist. Run 'Sync Groups' first."}
                     else:
-                        defaults = {"channel_number": ch_number} if ch_number is not None else {}
-                        ch, was_created = Channel.objects.get_or_create(
-                            name=ch_name,
-                            channel_group_id=group_id,
-                            defaults=defaults
-                        )
-                        synced_channel_ids.append(ch.id)
-                        if was_created:
-                            created += 1
-                            logger.debug(f"{LOG_PREFIX} Created channel: '{ch_name}' #{ch_number} in '{group_name}'")
-                        else:
-                            # Update channel number if different
-                            if ch_number is not None and ch.channel_number != ch_number:
-                                ch.channel_number = ch_number
-                                ch.save(update_fields=['channel_number'])
-                                updated += 1
+                        group, _ = ChannelGroup.objects.get_or_create(name=group_name)
+                        existing_groups[group_name] = group.id
+                        logger.info(f"{LOG_PREFIX} Auto-created group: '{group_name}'")
+
+            created = 0
+            updated = 0
+            unchanged = 0
+            failed = 0
+            synced_channel_ids = []
+
+            total_channels = sum(len(v) for v in lineup["categories"].values())
+            progress = ProgressTracker(total_channels, "sync_channels", logger,
+                                       keep_alive=lambda: self._refresh_lock(lock, logger))
+
+            for category, channels in lineup["categories"].items():
+                group_name = self._make_group_name(prefix, category)
+                group_id = existing_groups[group_name]
+
+                for entry in channels:
+                    ch_name = entry["name"]
+                    ch_number = self._get_channel_number(settings, entry, assigner)
+
+                    try:
+                        if dry_run:
+                            existing = Channel.objects.filter(name=ch_name, channel_group_id=group_id).values('id', 'channel_number').first()
+                            if existing:
+                                synced_channel_ids.append(existing['id'])
+                                if ch_number is not None and existing['channel_number'] != ch_number:
+                                    updated += 1
+                                else:
+                                    unchanged += 1
                             else:
-                                unchanged += 1
+                                created += 1
+                        else:
+                            defaults = {"channel_number": ch_number} if ch_number is not None else {}
+                            ch, was_created = Channel.objects.get_or_create(
+                                name=ch_name,
+                                channel_group_id=group_id,
+                                defaults=defaults
+                            )
+                            synced_channel_ids.append(ch.id)
+                            if was_created:
+                                created += 1
+                                logger.debug(f"{LOG_PREFIX} Created channel: '{ch_name}' #{ch_number} in '{group_name}'")
+                            else:
+                                # Update channel number if different
+                                if ch_number is not None and ch.channel_number != ch_number:
+                                    ch.channel_number = ch_number
+                                    ch.save(update_fields=['channel_number'])
+                                    updated += 1
+                                else:
+                                    unchanged += 1
 
-                except Exception as e:
-                    logger.error(f"{LOG_PREFIX} Failed to sync channel '{ch_name}': {e}")
-                    failed += 1
+                    except Exception as e:
+                        logger.error(f"{LOG_PREFIX} Failed to sync channel '{ch_name}': {e}")
+                        failed += 1
 
-                rate_limiter.wait()
-                progress.update()
+                    rate_limiter.wait()
+                    progress.update()
 
-        progress.finish()
+            progress.finish()
 
-        # Enable synced channels in configured profiles
-        if not dry_run and synced_channel_ids:
-            self._enable_channels_in_profiles(synced_channel_ids, settings, logger)
+            # Enable synced channels in configured profiles
+            if not dry_run and synced_channel_ids:
+                self._enable_channels_in_profiles(synced_channel_ids, settings, logger)
 
-        if not dry_run:
-            # Record what this run actually created, for the lifetime tally the
-            # public badge sums. Guarded by dry_run because the preview branch
-            # increments the same counter for channels it WOULD have made, so
-            # recording unconditionally would inflate the badge on every Preview.
-            self._record_channels_created(created, "sync_channels", logger)
-            self._trigger_frontend_refresh(logger)
+            if not dry_run:
+                # Record what this run actually created, for the lifetime tally the
+                # public badge sums. Guarded by dry_run because the preview branch
+                # increments the same counter for channels it WOULD have made, so
+                # recording unconditionally would inflate the badge on every Preview.
+                self._record_channels_created(created, "sync_channels", logger)
+                self._trigger_frontend_refresh(logger)
 
-        prefix_str = " (dry run)" if dry_run else ""
-        msg = f"Channels synced{prefix_str}: {created} created, {updated} updated, {unchanged} unchanged"
-        if failed:
-            msg += f", {failed} failed"
-        total = created + updated + unchanged + failed
-        if failed == 0 or total == 0:
-            status = "ok"
-        elif failed == total:
-            status = "error"
-        else:
-            status = "warning"
-        return action_result(status, msg)
+            prefix_str = " (dry run)" if dry_run else ""
+            msg = f"Channels synced{prefix_str}: {created} created, {updated} updated, {unchanged} unchanged"
+            if failed:
+                msg += f", {failed} failed"
+            total = created + updated + unchanged + failed
+            if failed == 0 or total == 0:
+                status = "ok"
+            elif failed == total:
+                status = "error"
+            else:
+                status = "warning"
+            return action_result(status, msg)
+        finally:
+            self._release_lock(logger, lock, inherited_owner=lock_owner)
 
-    def _apply_stream_match(self, settings, logger):
+    def _apply_stream_match(self, settings, logger, lock_owner=None):
         """Attach matched streams to channels with quality ordering.
         Runs as daemon thread to avoid HTTP timeout."""
         # When called from _do_full_sync (already in a thread), run inline
         if self._runs_nested():
-            return self._do_apply_stream_match(settings, logger)
+            return self._do_apply_stream_match(settings, logger, lock_owner=lock_owner)
 
         try:
             lineup = self._load_lineup(settings, logger)
@@ -3344,7 +3900,7 @@ class Plugin:
             "background": True,
         }
 
-    def _apply_epg_match(self, settings, logger):
+    def _apply_epg_match(self, settings, logger, lock_owner=None):
         """Assign EPG data to channels via fuzzy matching.
         Runs as daemon thread to avoid HTTP timeout."""
         if not _EPG_AVAILABLE:
@@ -3352,7 +3908,7 @@ class Plugin:
 
         # When called from _do_full_sync (already in a thread), run inline
         if self._runs_nested():
-            return self._do_apply_epg_match(settings, logger)
+            return self._do_apply_epg_match(settings, logger, lock_owner=lock_owner)
 
         try:
             lineup = self._load_lineup(settings, logger)
@@ -3375,7 +3931,7 @@ class Plugin:
             "background": True,
         }
 
-    def _apply_logo_match(self, settings, logger):
+    def _apply_logo_match(self, settings, logger, lock_owner=None):
         """Assign logos to channels via 3-tier fallback.
         Runs as daemon thread to avoid HTTP timeout."""
         if not _LOGO_AVAILABLE:
@@ -3383,7 +3939,7 @@ class Plugin:
 
         # When called from _do_full_sync (already in a thread), run inline
         if self._runs_nested():
-            return self._do_apply_logo_match(settings, logger)
+            return self._do_apply_logo_match(settings, logger, lock_owner=lock_owner)
 
         try:
             lineup = self._load_lineup(settings, logger)
@@ -3423,12 +3979,13 @@ class Plugin:
                 "message": f"Logo assignment error: {e}"
             })
 
-    def _do_apply_logo_match(self, settings, logger):
+    def _do_apply_logo_match(self, settings, logger, lock_owner=None):
         """Core logo assignment logic: 3-tier fallback (EPG icon -> Logo Manager -> tv-logos)."""
         if not _LOGO_AVAILABLE:
             return {"status": "ok", "message": "Logo model not available. Skipping logo assignment."}
 
-        if not self._acquire_lock(logger):
+        lock = self._acquire_lock(logger, owner=lock_owner)
+        if not lock:
             return {"status": "error", "error": "Another operation is in progress. Try again later."}
 
         try:
@@ -3449,7 +4006,8 @@ class Plugin:
             existing_groups = {g['name']: g['id'] for g in ChannelGroup.objects.all().values('id', 'name')}
 
             total_channels = sum(len(v) for v in lineup["categories"].values())
-            progress = ProgressTracker(total_channels, "apply_logo_match", logger)
+            progress = ProgressTracker(total_channels, "apply_logo_match", logger,
+                                       keep_alive=lambda: self._refresh_lock(lock, logger))
 
             # Pre-fetch: all channels with their current logo and EPG data
             channel_qs = Channel.objects.select_related('epg_data', 'logo').filter(
@@ -3596,7 +4154,7 @@ class Plugin:
             return {"status": "ok", "message": msg}
 
         finally:
-            self._release_lock(logger)
+            self._release_lock(logger, lock, inherited_owner=lock_owner)
 
     def _do_apply_stream_match_bg(self, settings, logger):
         """Background wrapper that sends WebSocket updates on completion."""
@@ -3675,14 +4233,15 @@ class Plugin:
             return self._filter_lineup_to_channel(lineup, single_name, logger)
         return lineup
 
-    def _do_apply_stream_match(self, settings, logger):
+    def _do_apply_stream_match(self, settings, logger, lock_owner=None):
         """Core stream matching logic (called from thread)."""
         dry_run = settings.get("dry_run_mode", False)
         use_number_boost = (self._resolve_numbering_mode(settings) == "lineup")
         prioritize_quality = settings.get("prioritize_quality", PluginConfig.DEFAULT_PRIORITIZE_QUALITY)
         preserve = settings.get("preserve_existing_streams", False)
 
-        if not self._acquire_lock(logger):
+        lock = self._acquire_lock(logger, owner=lock_owner)
+        if not lock:
             return {"status": "error", "error": "Another operation is in progress. Try again later."}
 
         try:
@@ -3725,7 +4284,8 @@ class Plugin:
                 existing_channels[(ch['name'], ch['channel_group_id'])] = ch['id']
 
             total_channels = sum(len(v) for v in lineup["categories"].values())
-            progress = ProgressTracker(total_channels, "apply_stream_match", logger)
+            progress = ProgressTracker(total_channels, "apply_stream_match", logger,
+                                       keep_alive=lambda: self._refresh_lock(lock, logger))
 
             channels_matched = 0
             channels_unmatched = 0
@@ -3939,7 +4499,7 @@ class Plugin:
                 self._trigger_frontend_refresh(logger)
 
         finally:
-            self._release_lock(logger)
+            self._release_lock(logger, lock, inherited_owner=lock_owner)
 
         prefix_str = " (dry run)" if dry_run else ""
         msg = (
@@ -4007,12 +4567,13 @@ class Plugin:
                 "message": f"EPG match error: {e}"
             })
 
-    def _do_apply_epg_match(self, settings, logger):
+    def _do_apply_epg_match(self, settings, logger, lock_owner=None):
         """Core EPG matching logic: fuzzy-match EPG entries to Lineuparr-managed channels."""
         if not _EPG_AVAILABLE:
             return {"status": "ok", "message": "EPG models not available. Skipping EPG matching."}
 
-        if not self._acquire_lock(logger):
+        lock = self._acquire_lock(logger, owner=lock_owner)
+        if not lock:
             return {"status": "error", "error": "Another operation is in progress. Try again later."}
 
         try:
@@ -4090,7 +4651,8 @@ class Plugin:
                 existing_channels[(ch['name'], ch['channel_group_id'])] = ch
 
             total_channels = sum(len(v) for v in lineup["categories"].values())
-            progress = ProgressTracker(total_channels, "apply_epg_match", logger)
+            progress = ProgressTracker(total_channels, "apply_epg_match", logger,
+                                       keep_alive=lambda: self._refresh_lock(lock, logger))
 
             matched = 0
             matched_fallback = 0
@@ -4271,7 +4833,7 @@ class Plugin:
             return {"status": "ok", "message": msg}
 
         finally:
-            self._release_lock(logger)
+            self._release_lock(logger, lock, inherited_owner=lock_owner)
 
     def _resort_streams(self, settings, logger):
         """Re-order already-attached streams by quality using latest stream_stats data.
@@ -4362,11 +4924,28 @@ class Plugin:
             "background": True,
         }
 
-    def _do_full_sync(self, settings, logger):
-        """Background thread for full sync."""
+    def _do_full_sync(self, settings, logger, lock_owner=None):
+        """Run all five steps and return the result of the whole run.
+
+        Always returns an action result. "error" means a step failed: a groups
+        or channels failure stops the run, because later steps need what they
+        create, while a failed stream match, EPG match or logo step lets the
+        remaining steps run and is reported at the end. "warning" means some
+        channels failed to sync, or the run was cancelled.
+
+        lock_owner is set only by run_scheduled_full_sync, which already
+        holds the lock for this entire run; passing it down to each step
+        below lets them recognize it and extend the same lock instead of
+        acquiring (and briefly releasing) their own, closing the window a
+        manual action could otherwise run in between steps. The manual
+        Full Sync button leaves this None, unchanged from before: each
+        step still takes and releases its own lock in turn.
+        """
         # Sub-steps each call _trigger_frontend_refresh; suppress those so a
         # Full Sync emits exactly one channel-list refresh, at the end.
         self._suppress_refresh = True
+        failures = []  # "<step> failed: <reason>" for steps that did not stop the run
+        channel_warning = None
         try:
             # Full Sync is whole-lineup by contract. Its sub-steps route
             # through the same _do_apply_* methods that honor
@@ -4387,11 +4966,11 @@ class Plugin:
                 return action_result("warning", "Full Sync was cancelled before it finished.")
             logger.info(f"{LOG_PREFIX} Step 1/5: Syncing groups...")
             send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": "Step 1/5: Syncing groups..."})
-            result = self._sync_groups(settings, logger)
+            result = self._sync_groups(settings, logger, lock_owner=lock_owner)
             if result["status"] == "error":
                 logger.error(f"{LOG_PREFIX} Full sync aborted at groups: {result_text(result)}")
                 send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": f"Full sync aborted: {result_text(result)}"})
-                return
+                return action_result("error", f"Groups failed: {result_text(result)}")
             logger.info(f"{LOG_PREFIX} Step 1/5 complete: {result_text(result)}")
             send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": f"Step 1/5 complete: {result_text(result)}"})
 
@@ -4402,12 +4981,13 @@ class Plugin:
                 return action_result("warning", "Full Sync was cancelled before it finished.")
             logger.info(f"{LOG_PREFIX} Step 2/5: Syncing channels...")
             send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": "Step 2/5: Syncing channels..."})
-            result = self._sync_channels(settings, logger)
+            result = self._sync_channels(settings, logger, lock_owner=lock_owner)
             if result["status"] == "error":
                 logger.error(f"{LOG_PREFIX} Full sync aborted at channels: {result_text(result)}")
                 send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": f"Full sync aborted: {result_text(result)}"})
-                return
+                return action_result("error", f"Channels failed: {result_text(result)}")
             if result["status"] == "warning":
+                channel_warning = result_text(result)
                 logger.warning(f"{LOG_PREFIX} Step 2/5 complete with warnings: {result_text(result)}")
                 send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": f"Step 2/5 complete (some failures): {result_text(result)}"})
             else:
@@ -4421,9 +5001,8 @@ class Plugin:
                 return action_result("warning", "Full Sync was cancelled before it finished.")
             logger.info(f"{LOG_PREFIX} Step 3/5: Matching streams...")
             send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": "Step 3/5: Matching streams..."})
-            result = self._apply_stream_match(settings, logger)
-            logger.info(f"{LOG_PREFIX} Step 3/5 complete: {result_text(result)}")
-            send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": f"Step 3/5 complete: {result_text(result)}"})
+            result = self._apply_stream_match(settings, logger, lock_owner=lock_owner)
+            self._report_full_sync_step(3, "Stream matching", result, failures, logger)
 
             # Step 4: Match EPG
             if self._stop_event.is_set():
@@ -4433,9 +5012,8 @@ class Plugin:
             if _EPG_AVAILABLE:
                 logger.info(f"{LOG_PREFIX} Step 4/5: Matching EPG data...")
                 send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": "Step 4/5: Matching EPG data..."})
-                result = self._apply_epg_match(settings, logger)
-                logger.info(f"{LOG_PREFIX} Step 4/5 complete: {result_text(result)}")
-                send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": f"Step 4/5 complete: {result_text(result)}"})
+                result = self._apply_epg_match(settings, logger, lock_owner=lock_owner)
+                self._report_full_sync_step(4, "EPG matching", result, failures, logger)
             else:
                 logger.info(f"{LOG_PREFIX} Step 4/5: Skipped (EPG models not available)")
                 send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": "Step 4/5: Skipped (EPG not available)"})
@@ -4448,9 +5026,8 @@ class Plugin:
             if _LOGO_AVAILABLE:
                 logger.info(f"{LOG_PREFIX} Step 5/5: Assigning logos...")
                 send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": "Step 5/5: Assigning logos..."})
-                result = self._apply_logo_match(settings, logger)
-                logger.info(f"{LOG_PREFIX} Step 5/5 complete: {result_text(result)}")
-                send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": f"Step 5/5 complete: {result_text(result)}"})
+                result = self._apply_logo_match(settings, logger, lock_owner=lock_owner)
+                self._report_full_sync_step(5, "Logo assignment", result, failures, logger)
             else:
                 logger.info(f"{LOG_PREFIX} Step 5/5: Skipped (Logo model not available)")
                 send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": "Step 5/5: Skipped (Logo model not available)"})
@@ -4460,11 +5037,24 @@ class Plugin:
             logger.info(f"{LOG_PREFIX} === FULL SYNC COMPLETE ({elapsed_str}) ===")
             self._suppress_refresh = False
             self._trigger_frontend_refresh(logger)
+            if failures:
+                outcome = action_result("error", "; ".join(failures))
+                banner = f"❌ Full sync finished with errors in {elapsed_str}: {outcome['error']}"
+            elif self._stop_event.is_set():
+                # Cancelled during the last step, after the final check above.
+                outcome = action_result("warning", "Full Sync was cancelled before it finished.")
+                banner = "Full sync cancelled."
+            elif channel_warning:
+                outcome = action_result("warning", f"Full Sync complete in {elapsed_str}. {channel_warning}")
+                banner = f"⚠️ FULL SYNC COMPLETE in {elapsed_str} (some channels failed)"
+            else:
+                outcome = action_result("ok", f"Full Sync complete in {elapsed_str}.")
+                banner = f"✅ FULL SYNC COMPLETE in {elapsed_str}!"
             send_websocket_update('updates', 'update', {
                 "type": "plugin", "plugin": "Lineuparr",
-                "message": f"✅ FULL SYNC COMPLETE in {elapsed_str}!"
+                "message": banner
             })
-            return action_result("ok", f"Full Sync complete in {elapsed_str}.")
+            return outcome
 
         except Exception as e:
             logger.exception(f"{LOG_PREFIX} Full sync error: {e}")
@@ -4477,6 +5067,19 @@ class Plugin:
             # Always clear the flag -- including on early returns (cancel/
             # abort) and exceptions -- so later operations refresh normally.
             self._suppress_refresh = False
+
+    def _report_full_sync_step(self, number, label, result, failures, logger):
+        """Log and announce one finished Full Sync step, adding it to
+        `failures` when it returned an error."""
+        text = result_text(result)
+        if result.get("status") == "error":
+            failures.append(f"{label} failed: {text}")
+            logger.error(f"{LOG_PREFIX} Step {number}/5 failed: {text}")
+            message = f"Step {number}/5 failed: {text}"
+        else:
+            logger.info(f"{LOG_PREFIX} Step {number}/5 complete: {text}")
+            message = f"Step {number}/5 complete: {text}"
+        send_websocket_update('updates', 'update', {"type": "plugin", "plugin": "Lineuparr", "message": message})
 
     def _clear_csv_exports(self, settings, logger):
         """Delete all Lineuparr CSV export files.
@@ -4499,3 +5102,104 @@ class Plugin:
                     logger.error(f"{LOG_PREFIX} Failed to delete {f}: {e}")
 
         return {"status": "ok", "message": f"Removed {removed} CSV export file(s)."}
+
+    def run_scheduled_full_sync(self, settings, logger):
+        """The actual work behind the Automatic Full Sync schedule - kept as
+        a plain method (not inline in the Celery task below) so it can be
+        unit tested without Celery installed.
+
+        Acquires the operation lock itself (owner=None, so it is always
+        treated as a new, independent operation, never as reentrant with
+        whatever a concurrent manual action might be doing) and holds it
+        for the whole of _do_full_sync by passing the token _acquire_lock
+        returns down into it. _do_full_sync's own groups, channels, stream
+        match, EPG match and logo assignment steps each receive that same
+        token and extend the lock instead of acquiring (and releasing)
+        their own - see _acquire_lock for why this is done by passing the
+        token explicitly rather than inferring it from the Plugin instance
+        or the current thread: Dispatcharr runs every manual action through
+        one shared Plugin instance per worker, so either of those would
+        make a second, unrelated manual action look like a nested step of
+        this run instead of a genuinely different operation.
+
+        Skips, without raising, if a different operation already holds the
+        lock - a Celery retry would just collide with the still-running
+        operation again - per the issue's "skip rather than overlap"
+        requirement. Records the status _do_full_sync returns, with its
+        message when that is not "ok", for Validate Settings / Plugin Status
+        to show, via _save_schedule_state.
+
+        The run goes through _run_inline so that the steps know they are
+        nested. This method itself runs in a Celery task, where without that
+        mark _runs_nested is False and a step would start an operation of its
+        own, without lock_owner, and be refused by this run's lock.
+        """
+        settings = settings or {}
+        ran_at = datetime.now().isoformat()
+
+        def skipped():
+            logger.warning(f"{LOG_PREFIX} Automatic Full Sync skipped: another Lineuparr operation is already running.")
+            self._save_schedule_state(
+                {"ran_at": ran_at, "status": "skipped", "message": "another operation was already running"},
+                logger,
+            )
+            return {"status": "skipped"}
+
+        lock_owner = self._acquire_lock(logger)
+        if not lock_owner:
+            return skipped()
+
+        try:
+            result = self._run_inline(self._do_full_sync, (settings, logger, lock_owner))
+            if result is _BUSY:
+                return skipped()
+        except Exception as e:
+            logger.exception(f"{LOG_PREFIX} Automatic Full Sync failed: {e}")
+            result = action_result("error", str(e))
+        finally:
+            self._release_lock(logger, lock_owner)
+
+        status = result.get("status", "error")
+        message = "" if status == "ok" else result_text(result)
+        self._save_schedule_state({"ran_at": ran_at, "status": status, "message": message}, logger)
+        self._report_usage(settings, logger)
+        return result
+
+
+# --------------------------------------------------------------------------
+# Automatic Full Sync (issue #31): the Celery entry point django-celery-beat
+# fires on its schedule. Registered at module import time, the same way
+# every Dispatcharr plugin that schedules its own work does it (Dispatcharr
+# has no plugin scheduling API of its own) - a module-level @shared_task,
+# not a Plugin method, because Celery has to find and register it once at
+# import, before any Plugin instance exists. Deliberately a thin wrapper:
+# the actual work is Plugin.run_scheduled_full_sync, above, so it stays
+# unit-testable in an environment without Celery installed.
+#
+# Routed to the "dvr" queue - not by this decorator, which names no queue,
+# but by the "queue": "dvr" field _reconcile_schedule sets on the
+# PeriodicTask row itself. That row is what actually matters: a task left on
+# Dispatcharr's default "celery" queue is silently never executed, even
+# though it shows up as registered and Beat's own run counter still
+# increments - that counter only records that a message was sent, not that
+# a worker picked it up.
+try:
+    from celery import shared_task as _lineuparr_shared_task
+
+    @_lineuparr_shared_task(name=PluginConfig.SCHEDULED_TASK_CELERY_NAME)
+    def _lineuparr_scheduled_full_sync(settings=None):
+        import logging
+        # Use Dispatcharr's own plugin-action logger, the same one its
+        # action dispatcher hands every manual click via context["logger"],
+        # so a scheduled run's log lines look and route identically to a
+        # manual Full Sync's - same prefix, same place in the container log -
+        # rather than appearing under a separate, easy-to-miss logger name.
+        logger = logging.getLogger("apps.plugins.loader")
+        return Plugin().run_scheduled_full_sync(settings, logger)
+except Exception as _lineuparr_celery_register_err:
+    # Celery may not be importable in every environment this module is
+    # loaded in (e.g. a management command, or these tests). Logged to
+    # stderr, not raised, so importing plugin.py never fails because of it -
+    # if scheduling silently never fires, this is the line that explains why.
+    import sys as _sys
+    print(f"[Lineuparr] Celery task registration failed: {_lineuparr_celery_register_err}", file=_sys.stderr)

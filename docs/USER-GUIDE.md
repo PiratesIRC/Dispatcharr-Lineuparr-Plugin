@@ -94,6 +94,36 @@ order, so a setting is listed where you will find it on screen.
 | When to send | select | `Never` | Never, or after every run that produces a report. |
 | What to attach | select | `Both the HTML page and the CSV` | Which report files are emailed. Both means two emails, because one notification carries one attachment. |
 
+### Automation
+
+| Setting | Type | Default | What it does |
+|---------|------|---------|--------------|
+| Automatic Full Sync | select | `Off` | Off, Daily, Weekly, Monthly or Custom. Runs the same five steps as **Full Sync**. |
+| Sync Time | string | `03:00` | 24-hour HH:MM. Not used by Custom. |
+| Sync Day | select | `Monday` | Day of the week, for Weekly. |
+| Sync Day Of Month | number | `1` | 1 to 31, for Monthly. A month without that day is skipped. |
+| Custom Cron Expression | string | *(blank)* | Five fields: minute, hour, day of month, month, day of week. |
+| Time Zone | string | Dispatcharr time zone | IANA name such as `America/New_York`. |
+
+Dispatcharr does not tell a plugin when its settings are saved, so after changing
+any setting, press any Lineuparr button (**Show Status** is enough). The schedule
+is updated then, and the scheduled run uses the settings saved at that moment.
+
+**Show Status** and **Validate Settings** report the last scheduled run:
+
+- `ok`: every step finished.
+- `warning`: some channels failed to sync, or the run was cancelled.
+- `error`: a step failed. A failure in Sync Groups or Sync Channels stops the
+  run. A failure in a later step lets the remaining steps run.
+- `skipped`: another Lineuparr operation was running.
+
+They report the schedule as `not active`, with the reason, when a schedule setting
+is invalid or the schedule could not be created. Any earlier schedule is removed,
+so correct the setting and press a button again.
+
+If the schedule is deleted outside Lineuparr (for example in the Django admin), it
+is not created again until a setting changes.
+
 ### Advanced
 
 | Setting | Type | Default | What it does |
@@ -255,9 +285,10 @@ top.
 
 ## Keeping channels up to date
 
-**Lineuparr has no scheduler.** It runs only when you press a button, so a stream
-that appears or is renamed after your last run stays unattached until the next
-one.
+Lineuparr runs when you press a button, or on a schedule if you turn on
+**Automatic Full Sync** (see [Automation](#automation)). It is off by default. A
+stream that appears or is renamed after your last run stays unattached until the
+next one.
 
 Streams your provider drops are handled by Dispatcharr, not by Lineuparr. When an
 M3U refresh no longer finds a stream, Dispatcharr removes it (after the account's
@@ -456,8 +487,8 @@ run's summary. The container logs carry the same detail.
 
 ### Groups without the prefix keep appearing
 
-Lineuparr does not create these. Lineuparr has no schedule of its own: it acts
-only when you press one of its buttons, and every group it creates carries the
+Lineuparr does not create these. It acts only when you press one of its buttons
+or when **Automatic Full Sync** is on, and every group it creates carries the
 Channel Group Prefix (for example `Sky: Entertainment`). The one exception is a
 prefix set to `none`.
 

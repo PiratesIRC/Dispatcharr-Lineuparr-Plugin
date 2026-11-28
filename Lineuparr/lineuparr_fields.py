@@ -38,6 +38,7 @@ SECTION_PREFIX = "_sec_"
 
 # Groups a typical user rarely opens start closed.
 COLLAPSED_SECTIONS = frozenset((
+    "_sec_automation",
     "_sec_notify",
     "_sec_advanced",
 ))
