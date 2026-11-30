@@ -72,10 +72,11 @@ def test_a_new_code_holder_stops_the_operation_and_releases_the_old_path_it_took
 def test_a_free_lock_is_taken_on_both_paths_and_released_on_both(lock_paths):
     old, new = lock_paths
 
-    assert acquire() is True
+    token = acquire()
+    assert token
     assert os.path.exists(old) and os.path.exists(new)
 
-    plugin_module.Plugin()._release_lock(Log())
+    plugin_module.Plugin()._release_lock(Log(), token)
     assert not os.path.exists(old) and not os.path.exists(new)
 
 
@@ -83,7 +84,7 @@ def test_a_stale_old_lock_is_overridden(lock_paths):
     old, new = lock_paths
     write_lock(old, minutes_old=plugin_module.PluginConfig.OPERATION_LOCK_TIMEOUT_MINUTES + 5)
 
-    assert acquire() is True
+    assert acquire()
     assert os.path.exists(new)
 
 
@@ -94,7 +95,7 @@ def test_with_the_rollout_switch_off_only_the_new_path_is_used(lock_paths, monke
     before = open(old).read()
 
     assert storage.operation_lock_files(plugin_module.PluginConfig) == [new]
-    assert acquire() is True, "with the switch off, a holder of the old path does not stop the run"
+    assert acquire(), "with the switch off, a holder of the old path does not stop the run"
     assert os.path.exists(new)
     assert open(old).read() == before, "the old holder's file must be left as it was"
 
@@ -106,5 +107,5 @@ def test_legacy_mode_uses_only_the_legacy_path(lock_paths, monkeypatch):
     monkeypatch.setattr(cfg, "OPERATION_LOCK_FILE", old)
 
     assert storage.operation_lock_files(cfg) == [old]
-    assert acquire() is True
+    assert acquire()
     assert os.path.exists(old)

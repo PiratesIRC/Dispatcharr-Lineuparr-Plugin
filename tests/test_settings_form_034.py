@@ -70,10 +70,11 @@ def test_sections_are_markers_and_every_field_after_the_first_names_one():
     fields, _ = _form()
     sections = [f for f in fields if f["type"] == "section"]
     assert [s["id"] for s in sections] == [
-        "_sec_sources", "_sec_groups", "_sec_matching", "_sec_notify", "_sec_advanced"]
+        "_sec_sources", "_sec_groups", "_sec_matching", "_sec_notify", "_sec_automation",
+        "_sec_advanced"]
     assert {s["id"]: s["collapsed"] for s in sections} == {
         "_sec_sources": False, "_sec_groups": False, "_sec_matching": False,
-        "_sec_notify": True, "_sec_advanced": True}
+        "_sec_automation": True, "_sec_notify": True, "_sec_advanced": True}
     declared = {s["id"] for s in sections}
     for f in fields:
         if f["type"] != "section":
