@@ -1,0 +1,1278 @@
+{
+  "package": "Init7 TV7 (Schweiz)",
+  "date": "2026-12-09",
+  "description": "Init7 TV7 Senderliste plus frei empfangbare Schweizer HLS-Sender (Netplus, Infomaniak), Schweizer Sender zuerst, danach nach Land gruppiert",
+  "source": "https://api.init7.net/tvchannels.m3u (Reihenfolge nach Init7 ordernum), ergänzt mit den öffentlichen IPTV-CH Listen von Netplus und Infomaniak",
+  "notes": "Nummernblöcke sind ein Vorschlag: 1 Schweiz, 40 News, 50 Sport, 60 Kinder, 65 Themen, 75 Regional, 100 DE, 180 AT, 200 FR, 300 IT, 400 UK, 500 TR, 600 International. Keine offiziellen Swisscom-Nummern.",
+  "categories": {
+    "Schweiz": [
+      {
+        "name": "SRF 1",
+        "number": 1
+      },
+      {
+        "name": "SRF zwei",
+        "number": 2,
+        "aliases": [
+          "SRF2 HD"
+        ]
+      },
+      {
+        "name": "3+ ADRENALIN",
+        "number": 3
+      },
+      {
+        "name": "3+",
+        "number": 4
+      },
+      {
+        "name": "3+ EMOTION",
+        "number": 5
+      },
+      {
+        "name": "3+ MOVIES",
+        "number": 6
+      },
+      {
+        "name": "3+ SERIES",
+        "number": 7
+      },
+      {
+        "name": "3+ CRIME",
+        "number": 8
+      },
+      {
+        "name": "3+ FOCUS",
+        "number": 9
+      },
+      {
+        "name": "SWISS 1",
+        "number": 10
+      },
+      {
+        "name": "Puls 8",
+        "number": 11
+      },
+      {
+        "name": "RTS 1",
+        "number": 12
+      },
+      {
+        "name": "RTS 2",
+        "number": 13
+      },
+      {
+        "name": "CARAC 1",
+        "number": 14
+      },
+      {
+        "name": "CARAC 2",
+        "number": 15
+      },
+      {
+        "name": "CARAC 3",
+        "number": 16
+      },
+      {
+        "name": "RSI LA 1",
+        "number": 17
+      },
+      {
+        "name": "RSI LA 2",
+        "number": 18
+      }
+    ],
+    "Schweiz News": [
+      {
+        "name": "SRF info",
+        "number": 40
+      }
+    ],
+    "Schweiz Sport": [
+      {
+        "name": "blue Zoom D",
+        "number": 50
+      },
+      {
+        "name": "Swiss Sport TV",
+        "number": 51
+      },
+      {
+        "name": "blue Zoom F",
+        "number": 52
+      }
+    ],
+    "Schweiz Kinder": [
+      {
+        "name": "3+ FAMILY",
+        "number": 60
+      }
+    ],
+    "Schweiz Themen": [
+      {
+        "name": "STAR TV",
+        "number": 65,
+        "aliases": [
+          "STAR TV D HD"
+        ]
+      },
+      {
+        "name": "auftanken.TV",
+        "number": 66
+      },
+      {
+        "name": "Helvetia One",
+        "number": 67
+      },
+      {
+        "name": "TVM3",
+        "number": 68
+      },
+      {
+        "name": "CARAC 4",
+        "number": 69
+      },
+      {
+        "name": "CARAC 5",
+        "number": 70
+      }
+    ],
+    "Schweiz Regional": [
+      {
+        "name": "TeleZüri",
+        "number": 75
+      },
+      {
+        "name": "Tele Bärn",
+        "number": 76
+      },
+      {
+        "name": "Telebasel",
+        "number": 77
+      },
+      {
+        "name": "Tele M1",
+        "number": 78
+      },
+      {
+        "name": "Tele Top",
+        "number": 79
+      },
+      {
+        "name": "TVO",
+        "number": 80
+      },
+      {
+        "name": "Tele Z",
+        "number": 81
+      },
+      {
+        "name": "Tele 1",
+        "number": 82
+      },
+      {
+        "name": "TV Südostschweiz",
+        "number": 83
+      },
+      {
+        "name": "TeleBielingue",
+        "number": 84
+      },
+      {
+        "name": "ShF",
+        "number": 85
+      },
+      {
+        "name": "Tele D",
+        "number": 86
+      },
+      {
+        "name": "Kanal 9",
+        "number": 87,
+        "aliases": [
+          "Canal9 HD"
+        ]
+      },
+      {
+        "name": "la télé",
+        "number": 88,
+        "aliases": [
+          "LA TELE FHD"
+        ]
+      },
+      {
+        "name": "léman bleu",
+        "number": 89
+      },
+      {
+        "name": "Canal Alpha JU",
+        "number": 90
+      },
+      {
+        "name": "Canal Alpha NE",
+        "number": 91
+      },
+      {
+        "name": "Télé Versoix",
+        "number": 92
+      },
+      {
+        "name": "TeleTicino",
+        "number": 93
+      },
+      {
+        "name": "Canal B D",
+        "number": 94,
+        "aliases": [
+          "canal b de HD"
+        ]
+      },
+      {
+        "name": "Canal B F",
+        "number": 95,
+        "aliases": [
+          "canal b fr HD"
+        ]
+      },
+      {
+        "name": "Rhône TV",
+        "number": 96,
+        "aliases": [
+          "Rhone TV HD"
+        ]
+      }
+    ],
+    "DE| Deutschland": [
+      {
+        "name": "Das Erste",
+        "number": 100,
+        "aliases": [
+          "ARD1 Das Erste HD"
+        ]
+      },
+      {
+        "name": "ZDF",
+        "number": 101
+      },
+      {
+        "name": "RTL",
+        "number": 102,
+        "aliases": [
+          "RTL (Schweiz)"
+        ]
+      },
+      {
+        "name": "SAT.1",
+        "number": 103,
+        "aliases": [
+          "SAT.1 (Schweiz)"
+        ]
+      },
+      {
+        "name": "ProSieben",
+        "number": 104,
+        "aliases": [
+          "ProSieben (Schweiz)"
+        ]
+      },
+      {
+        "name": "3Sat",
+        "number": 105
+      },
+      {
+        "name": "arte D",
+        "number": 106
+      },
+      {
+        "name": "RTLZWEI",
+        "number": 107,
+        "aliases": [
+          "RTLZWEI (Schweiz)"
+        ]
+      },
+      {
+        "name": "Kabel Eins",
+        "number": 108,
+        "aliases": [
+          "Kabel Eins (Schweiz)",
+          "Kabel1 HD"
+        ]
+      },
+      {
+        "name": "VOX",
+        "number": 109,
+        "aliases": [
+          "VOX (Schweiz)"
+        ]
+      },
+      {
+        "name": "ONE",
+        "number": 110,
+        "aliases": [
+          "ARD one HD"
+        ]
+      },
+      {
+        "name": "ZDFneo",
+        "number": 111
+      },
+      {
+        "name": "NITRO",
+        "number": 112
+      },
+      {
+        "name": "ProSieben MAXX",
+        "number": 113
+      },
+      {
+        "name": "SAT.1 GOLD",
+        "number": 114
+      },
+      {
+        "name": "Sixx",
+        "number": 115
+      },
+      {
+        "name": "RTL up",
+        "number": 116
+      },
+      {
+        "name": "ARD alpha",
+        "number": 117
+      },
+      {
+        "name": "SWR BW",
+        "number": 118,
+        "aliases": [
+          "SWR HD"
+        ]
+      },
+      {
+        "name": "BR Fernsehen Süd",
+        "number": 119,
+        "aliases": [
+          "BR HD"
+        ]
+      },
+      {
+        "name": "WDR Fernsehen",
+        "number": 120,
+        "aliases": [
+          "WDR HD"
+        ]
+      },
+      {
+        "name": "NDR FS NDS",
+        "number": 121,
+        "aliases": [
+          "ndr HD"
+        ]
+      },
+      {
+        "name": "MDR Sachsen",
+        "number": 122,
+        "aliases": [
+          "mdr HD"
+        ]
+      },
+      {
+        "name": "rbb Berlin",
+        "number": 123
+      },
+      {
+        "name": "hr Fernsehen",
+        "number": 124,
+        "aliases": [
+          "hr HD"
+        ]
+      },
+      {
+        "name": "SR Fernsehen",
+        "number": 125
+      },
+      {
+        "name": "Radio Bremen TV",
+        "number": 126
+      },
+      {
+        "name": "ZDFinfo",
+        "number": 127
+      },
+      {
+        "name": "Phoenix",
+        "number": 128
+      },
+      {
+        "name": "tagesschau24",
+        "number": 129
+      },
+      {
+        "name": "n-tv",
+        "number": 130
+      },
+      {
+        "name": "WELT",
+        "number": 131
+      },
+      {
+        "name": "meteonews.TV",
+        "number": 132
+      },
+      {
+        "name": "Eurosport 1",
+        "number": 133,
+        "aliases": [
+          "eurosport1 D"
+        ]
+      },
+      {
+        "name": "SPORT1",
+        "number": 134
+      },
+      {
+        "name": "Super RTL",
+        "number": 135,
+        "aliases": [
+          "Super RTL (Schweiz)",
+          "RTL SUPER HD"
+        ]
+      },
+      {
+        "name": "KiKA",
+        "number": 136
+      },
+      {
+        "name": "Disney Channel",
+        "number": 137,
+        "aliases": [
+          "Disney Channel D"
+        ]
+      },
+      {
+        "name": "TOGGO plus",
+        "number": 138
+      },
+      {
+        "name": "Comedy Central",
+        "number": 139,
+        "aliases": [
+          "COMEDY CENTRAL D HD"
+        ]
+      },
+      {
+        "name": "MTV",
+        "number": 140
+      },
+      {
+        "name": "DMAX",
+        "number": 141,
+        "aliases": [
+          "DMAX CH"
+        ]
+      },
+      {
+        "name": "TLC",
+        "number": 142
+      },
+      {
+        "name": "ANIXE",
+        "number": 143,
+        "aliases": [
+          "ANIXE SERIE HD"
+        ]
+      },
+      {
+        "name": "DOKUSAT",
+        "number": 144
+      },
+      {
+        "name": "Kabel Eins Doku",
+        "number": 145
+      },
+      {
+        "name": "N24 Doku",
+        "number": 146
+      },
+      {
+        "name": "DF1 TV",
+        "number": 147
+      },
+      {
+        "name": "Tele 5",
+        "number": 148,
+        "aliases": [
+          "tele5 D"
+        ]
+      },
+      {
+        "name": "Sonnenklar TV",
+        "number": 149
+      },
+      {
+        "name": "Bibel TV",
+        "number": 150
+      },
+      {
+        "name": "K-TV",
+        "number": 151
+      },
+      {
+        "name": "Die Neue Zeit TV",
+        "number": 152
+      },
+      {
+        "name": "Deluxe Music",
+        "number": 153
+      },
+      {
+        "name": "Deluxe Rap",
+        "number": 154
+      },
+      {
+        "name": "Just.Fishing",
+        "number": 155
+      },
+      {
+        "name": "DW Europe",
+        "number": 156
+      },
+      {
+        "name": "euronews D",
+        "number": 157
+      },
+      {
+        "name": "Cartoon Network",
+        "number": 158
+      },
+      {
+        "name": "Nickelodeon",
+        "number": 159,
+        "aliases": [
+          "nickelodeon D"
+        ]
+      },
+      {
+        "name": "RiC",
+        "number": 160,
+        "aliases": [
+          "RiC D"
+        ]
+      }
+    ],
+    "AT| Österreich": [
+      {
+        "name": "ORF 1",
+        "number": 180
+      },
+      {
+        "name": "ORF 2",
+        "number": 181
+      },
+      {
+        "name": "Servus TV",
+        "number": 182
+      }
+    ],
+    "FR| France": [
+      {
+        "name": "TF1",
+        "number": 200,
+        "aliases": [
+          "TF 1",
+          "TF1 CH HD"
+        ]
+      },
+      {
+        "name": "France 2",
+        "number": 201
+      },
+      {
+        "name": "France 3",
+        "number": 202
+      },
+      {
+        "name": "France 5",
+        "number": 203
+      },
+      {
+        "name": "M6",
+        "number": 204,
+        "aliases": [
+          "M6 CH HD"
+        ]
+      },
+      {
+        "name": "arte F",
+        "number": 205
+      },
+      {
+        "name": "CANAL+ en clair",
+        "number": 206,
+        "aliases": [
+          "canal+ en clair CH HD"
+        ]
+      },
+      {
+        "name": "W9",
+        "number": 207
+      },
+      {
+        "name": "TMC Monte Carlo",
+        "number": 208,
+        "aliases": [
+          "TMC HD"
+        ]
+      },
+      {
+        "name": "TFX",
+        "number": 209
+      },
+      {
+        "name": "6ter",
+        "number": 210,
+        "aliases": [
+          "6ter CH HD"
+        ]
+      },
+      {
+        "name": "RMC Story",
+        "number": 211
+      },
+      {
+        "name": "RTL 9",
+        "number": 212
+      },
+      {
+        "name": "BFM TV",
+        "number": 213
+      },
+      {
+        "name": "euronews F",
+        "number": 214
+      },
+      {
+        "name": "France 24",
+        "number": 215
+      },
+      {
+        "name": "TV5MONDE Europe",
+        "number": 216,
+        "aliases": [
+          "TV5 MONDE FBSM HD"
+        ]
+      },
+      {
+        "name": "France 4",
+        "number": 217
+      },
+      {
+        "name": "Gulli",
+        "number": 218
+      },
+      {
+        "name": "KTO",
+        "number": 219
+      },
+      {
+        "name": "LCI",
+        "number": 220
+      },
+      {
+        "name": "Franceinfo",
+        "number": 221
+      },
+      {
+        "name": "CNews",
+        "number": 222
+      },
+      {
+        "name": "CStar",
+        "number": 223
+      },
+      {
+        "name": "TF1 Séries Films",
+        "number": 224,
+        "aliases": [
+          "TF1 Series Films HD"
+        ]
+      },
+      {
+        "name": "L’Équipe",
+        "number": 225,
+        "aliases": [
+          "La chaine L'EQUIPE",
+          "L'Equipe"
+        ]
+      },
+      {
+        "name": "RMC Découverte",
+        "number": 226,
+        "aliases": [
+          "RMC DECOUVERTE HD"
+        ]
+      },
+      {
+        "name": "RMC Life",
+        "number": 227
+      },
+      {
+        "name": "BFM Business",
+        "number": 228
+      },
+      {
+        "name": "Canal J",
+        "number": 229
+      },
+      {
+        "name": "Planète+",
+        "number": 230,
+        "aliases": [
+          "PLANETE+ HD"
+        ]
+      },
+      {
+        "name": "TCM Cinéma",
+        "number": 231,
+        "aliases": [
+          "TCM CINEMA F HD"
+        ]
+      },
+      {
+        "name": "MTV France",
+        "number": 232
+      },
+      {
+        "name": "Novo19",
+        "number": 233
+      },
+      {
+        "name": "TV Monaco",
+        "number": 234
+      },
+      {
+        "name": "LCP/Public Sénat",
+        "number": 235,
+        "aliases": [
+          "LCP8 Public Senat HD"
+        ]
+      },
+      {
+        "name": "Mezzo",
+        "number": 236
+      }
+    ],
+    "IT| Italia": [
+      {
+        "name": "Rai 1",
+        "number": 300
+      },
+      {
+        "name": "Rai 2",
+        "number": 301
+      },
+      {
+        "name": "Rai 3",
+        "number": 302
+      },
+      {
+        "name": "Rai 4",
+        "number": 303
+      },
+      {
+        "name": "Rai 5",
+        "number": 304
+      },
+      {
+        "name": "Rai Premium",
+        "number": 305
+      },
+      {
+        "name": "Rai Movie",
+        "number": 306
+      },
+      {
+        "name": "LA 7",
+        "number": 307
+      },
+      {
+        "name": "La 7d",
+        "number": 308
+      },
+      {
+        "name": "TV8",
+        "number": 309
+      },
+      {
+        "name": "Canale5",
+        "number": 310
+      },
+      {
+        "name": "Rete 4",
+        "number": 311
+      },
+      {
+        "name": "Italia 1",
+        "number": 312
+      },
+      {
+        "name": "Italia 2",
+        "number": 313
+      },
+      {
+        "name": "TV2000",
+        "number": 314
+      },
+      {
+        "name": "Telelombardia",
+        "number": 315
+      },
+      {
+        "name": "Rai News 24",
+        "number": 316
+      },
+      {
+        "name": "TGCOM24",
+        "number": 317
+      },
+      {
+        "name": "Rai Sport+",
+        "number": 318,
+        "aliases": [
+          "Rai Sport HD"
+        ]
+      },
+      {
+        "name": "Super Tennis",
+        "number": 319
+      },
+      {
+        "name": "Sportitalia",
+        "number": 320
+      },
+      {
+        "name": "Rai Gulp",
+        "number": 321
+      },
+      {
+        "name": "Boing",
+        "number": 322
+      },
+      {
+        "name": "Rai yoyo",
+        "number": 323
+      },
+      {
+        "name": "Super!",
+        "number": 324
+      },
+      {
+        "name": "frisbee",
+        "number": 325
+      },
+      {
+        "name": "K2",
+        "number": 326
+      },
+      {
+        "name": "Cartoonito",
+        "number": 327
+      },
+      {
+        "name": "Rai Scuola",
+        "number": 328
+      },
+      {
+        "name": "Rai Storia",
+        "number": 329
+      },
+      {
+        "name": "Warner TV",
+        "number": 330
+      },
+      {
+        "name": "Focus",
+        "number": 331
+      },
+      {
+        "name": "TOPcrime",
+        "number": 332
+      },
+      {
+        "name": "La 5",
+        "number": 333
+      },
+      {
+        "name": "IRIS",
+        "number": 334
+      },
+      {
+        "name": "DMAX italia",
+        "number": 335,
+        "aliases": [
+          "DMAX Italia HD 720p"
+        ]
+      },
+      {
+        "name": "Real Time",
+        "number": 336
+      },
+      {
+        "name": "NOVE",
+        "number": 337,
+        "aliases": [
+          "nove HD 720p"
+        ]
+      },
+      {
+        "name": "Giallo",
+        "number": 338
+      },
+      {
+        "name": "Deejay TV",
+        "number": 339
+      },
+      {
+        "name": "RadioItaliaTV",
+        "number": 340
+      },
+      {
+        "name": "RTL 102.5 TV",
+        "number": 341
+      },
+      {
+        "name": "Senato TV",
+        "number": 342
+      },
+      {
+        "name": "QVC",
+        "number": 343
+      },
+      {
+        "name": "euronews I",
+        "number": 344
+      },
+      {
+        "name": "La7 Cinema",
+        "number": 345,
+        "aliases": [
+          "LA7 CINEMA HD 720p"
+        ]
+      }
+    ],
+    "UK| United Kingdom": [
+      {
+        "name": "BBC One",
+        "number": 400
+      },
+      {
+        "name": "BBC Two",
+        "number": 401
+      },
+      {
+        "name": "ITV",
+        "number": 402
+      },
+      {
+        "name": "Channel 4",
+        "number": 403
+      },
+      {
+        "name": "Channel 5",
+        "number": 404
+      },
+      {
+        "name": "ITV 2",
+        "number": 405
+      },
+      {
+        "name": "ITV 3",
+        "number": 406
+      },
+      {
+        "name": "ITV 4",
+        "number": 407
+      },
+      {
+        "name": "E4",
+        "number": 408
+      },
+      {
+        "name": "Film 4",
+        "number": 409
+      },
+      {
+        "name": "5 STAR",
+        "number": 410
+      },
+      {
+        "name": "5 USA",
+        "number": 411
+      },
+      {
+        "name": "BBC News",
+        "number": 412
+      },
+      {
+        "name": "CNBC",
+        "number": 413,
+        "aliases": [
+          "CNBC 720p"
+        ]
+      },
+      {
+        "name": "Bloomberg TV",
+        "number": 414,
+        "aliases": [
+          "bloomberg HD"
+        ]
+      },
+      {
+        "name": "Sky News",
+        "number": 415
+      },
+      {
+        "name": "CBBC",
+        "number": 416,
+        "aliases": [
+          "BBC THREE CBBC HD"
+        ]
+      },
+      {
+        "name": "Cbeebies",
+        "number": 417,
+        "aliases": [
+          "BBC FOUR CBeebies HD"
+        ]
+      },
+      {
+        "name": "TravelXP",
+        "number": 418
+      },
+      {
+        "name": "More4+1",
+        "number": 419
+      },
+      {
+        "name": "Great! TV",
+        "number": 420
+      },
+      {
+        "name": "Great! Romance",
+        "number": 421
+      },
+      {
+        "name": "France 24 E",
+        "number": 422,
+        "aliases": [
+          "France24 HD"
+        ]
+      },
+      {
+        "name": "More4",
+        "number": 423
+      },
+      {
+        "name": "Quest",
+        "number": 424
+      }
+    ],
+    "TR| Türkiye": [
+      {
+        "name": "TRT TURK",
+        "number": 500
+      },
+      {
+        "name": "KANAL 7 AVRUPA",
+        "number": 501
+      },
+      {
+        "name": "HABERTURK",
+        "number": 502
+      },
+      {
+        "name": "Eurostar",
+        "number": 503
+      },
+      {
+        "name": "CNN Türk",
+        "number": 504
+      },
+      {
+        "name": "Euro D",
+        "number": 505
+      },
+      {
+        "name": "TRT1",
+        "number": 506
+      },
+      {
+        "name": "TRT Haber",
+        "number": 507
+      },
+      {
+        "name": "TRT Cocuk",
+        "number": 508
+      },
+      {
+        "name": "TGRT EU",
+        "number": 509
+      },
+      {
+        "name": "Beyaz TV",
+        "number": 510
+      },
+      {
+        "name": "Sterk TV",
+        "number": 511
+      }
+    ],
+    "International": [
+      {
+        "name": "CNN International",
+        "number": 600,
+        "aliases": [
+          "cnn europe HD"
+        ]
+      },
+      {
+        "name": "Al Jazeera English",
+        "number": 601,
+        "aliases": [
+          "AlJazeera En HD"
+        ]
+      },
+      {
+        "name": "TVE Int.",
+        "number": 602,
+        "aliases": [
+          "tve internacional HD"
+        ]
+      },
+      {
+        "name": "Canal 24 Horas",
+        "number": 603
+      },
+      {
+        "name": "RTP Int.",
+        "number": 604
+      },
+      {
+        "name": "BVN TV",
+        "number": 605,
+        "aliases": [
+          "BVN"
+        ]
+      },
+      {
+        "name": "TVR International",
+        "number": 606
+      },
+      {
+        "name": "TVP Polonia",
+        "number": 607
+      },
+      {
+        "name": "TVP Info",
+        "number": 608
+      },
+      {
+        "name": "Polonia 1",
+        "number": 609
+      },
+      {
+        "name": "Duna TV",
+        "number": 610,
+        "aliases": [
+          "DUNA HD"
+        ]
+      },
+      {
+        "name": "BN",
+        "number": 611
+      },
+      {
+        "name": "TVCG MNE",
+        "number": 612
+      },
+      {
+        "name": "TV4E",
+        "number": 613
+      },
+      {
+        "name": "RTK 1",
+        "number": 614,
+        "aliases": [
+          "RTK1 SAT HD"
+        ]
+      },
+      {
+        "name": "RTSH 3",
+        "number": 615
+      },
+      {
+        "name": "RTSH Sat",
+        "number": 616
+      },
+      {
+        "name": "Kuwait TV",
+        "number": 617
+      },
+      {
+        "name": "Al Arabiya",
+        "number": 618
+      },
+      {
+        "name": "Abu Dhabi TV",
+        "number": 619
+      },
+      {
+        "name": "Al Sharqiya",
+        "number": 620
+      },
+      {
+        "name": "Dubai TV",
+        "number": 621
+      },
+      {
+        "name": "Saudi 1",
+        "number": 622
+      },
+      {
+        "name": "Jordan TV",
+        "number": 623
+      },
+      {
+        "name": "Oman TV",
+        "number": 624
+      },
+      {
+        "name": "Qatar TV",
+        "number": 625
+      },
+      {
+        "name": "Sharjah TV",
+        "number": 626
+      },
+      {
+        "name": "Arryadia",
+        "number": 627
+      },
+      {
+        "name": "2M Maroc",
+        "number": 628
+      },
+      {
+        "name": "Fashion TV",
+        "number": 629
+      },
+      {
+        "name": "NHK World Japan",
+        "number": 630
+      },
+      {
+        "name": "CGTN News",
+        "number": 631
+      }
+    ]
+  }
+}
