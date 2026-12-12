@@ -2,6 +2,16 @@
 
 Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
+## 1.26.3460219 (2026-12-12)
+
+This version needs Dispatcharr 0.34.0 or newer, as before.
+
+### Fixed
+
+- A stream name that ends in USA now matches its channel, for example `TBS USA` on the channel `TBS`. It is treated as a United States stream, so it stays off a lineup for another country. Names that contain USA, such as `5 USA`, `USA Network` and `Faith TV USA`, match as before (issue #39).
+- A country tag followed by a bar, or by a hyphen with a space beside it, is now removed for every country Lineuparr knows. `CH| SRF 1` matches `SRF 1`, as `CH: SRF 1` already did.
+- Channels named `n-tv`, `K-TV` and `ONE` now match streams with the same name. Their names were shortened to one character, which matched nothing.
+
 ## 1.26.3302148 (2026-11-26)
 
 This version needs Dispatcharr 0.34.0 or newer, as before. It answers the Hub storage audit in Dispatcharr/Plugins#621.

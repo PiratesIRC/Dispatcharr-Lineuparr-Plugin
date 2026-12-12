@@ -508,10 +508,14 @@ class FuzzyMatcher(FuzzyMatcherCore):
         self._usa_form_cache.clear()
 
         names = list(names)
-        names += [form for form in map(self._usa_tagged_form, names) if form]
         for index, name in enumerate(names):
             if index and index % PRECOMPUTE_YIELD_EVERY == 0:
                 time.sleep(0)
+            # Appended here, not built before the loop, so the yield above also
+            # covers this work. A "US: ..." form has no form of its own.
+            form = self._usa_tagged_form(name)
+            if form:
+                names.append(form)
             if self._is_group_header(name):
                 continue
             norm = self.normalize_name(name, user_ignored_tags)

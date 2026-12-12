@@ -1,6 +1,7 @@
 """Issue #39 (bare trailing USA), bar-separated country tags and one-character names."""
 import pytest
 
+from Lineuparr import fuzzy_matcher
 from Lineuparr.fuzzy_matcher import FuzzyMatcher
 
 
@@ -120,3 +121,22 @@ def test_precompute_does_not_change_the_callers_list(matcher):
     pool = ["TBS USA", "CNN"]
     matcher.precompute_normalizations(pool)
     assert pool == ["TBS USA", "CNN"]
+
+
+def test_precompute_yields_while_it_reads_trailing_usa_names(matcher, monkeypatch):
+    """No more than PRECOMPUTE_YIELD_EVERY names are read between two yields."""
+    since_yield, longest = [0], [0]
+    read = matcher._usa_tagged_form
+
+    def counted(name):
+        since_yield[0] += 1
+        longest[0] = max(longest[0], since_yield[0])
+        return read(name)
+
+    monkeypatch.setattr(matcher, "_usa_tagged_form", counted)
+    monkeypatch.setattr(fuzzy_matcher.time, "sleep", lambda _: since_yield.__setitem__(0, 0))
+    every = fuzzy_matcher.PRECOMPUTE_YIELD_EVERY
+    matcher.precompute_normalizations([f"Channel {i} USA" for i in range(every * 3)])
+    assert longest[0] <= every
+    assert "US: Channel 7 USA" not in matcher._norm_cache
+    assert "US: Channel 7" in matcher._norm_cache
