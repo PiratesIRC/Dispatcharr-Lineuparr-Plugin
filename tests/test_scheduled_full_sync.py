@@ -982,3 +982,104 @@ class TestLastRunTimeZone:
     def test_an_unreadable_time_is_shown_as_saved(self, plugin, logger, sched_paths):
         plugin._save_schedule_state({"ran_at": "not a time", "status": "ok", "message": ""}, logger)
         assert plugin._schedule_status_row(self.SETTINGS)["Status"] == "Last run not a time: ok"
+
+
+# --- Fourth review round: a schedule that looks fine but never runs ----------
+
+class TestScheduleThatNeverRuns:
+    SETTINGS = {"auto_full_sync": "daily", "auto_full_sync_time": "03:00",
+                "auto_full_sync_timezone": "UTC"}
+
+    @pytest.fixture
+    def scheduled(self, plugin, logger, sched_paths, fake_celery_beat):
+        """A schedule that reconcile has created. Returns its row."""
+        plugin._reconcile_schedule(self.SETTINGS, logger)
+        row = _FakePeriodicTask._rows[PluginConfig.SCHEDULE_TASK_NAME]
+        row.total_run_count, row.last_run_at = 0, None
+        return row
+
+    def _status(self, plugin):
+        return plugin._schedule_status_row(self.SETTINGS)["Status"]
+
+    def _send(self, row, seconds_ago):
+        from datetime import timezone
+        row.total_run_count += 1
+        row.last_run_at = datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)
+
+    def _record(self, plugin, logger, seconds_ago, status="ok", **extra):
+        ran_at = (datetime.now() - timedelta(seconds=seconds_ago)).isoformat()
+        plugin._save_schedule_state({"ran_at": ran_at, "status": status, "message": "", **extra}, logger)
+
+    def test_a_new_schedule_is_ok(self, plugin, scheduled):
+        assert self._status(plugin) == "OK (has not run yet)"
+
+    def test_a_row_deleted_outside_the_plugin(self, plugin, logger, scheduled):
+        self._record(plugin, logger, 3600)
+        _FakePeriodicTask._rows.clear()
+        assert self._status(plugin).startswith("WARNING: not active - the schedule was removed")
+
+    def test_a_disabled_row(self, plugin, scheduled):
+        scheduled.enabled = False
+        assert self._status(plugin).startswith("WARNING: not active")
+
+    def test_sent_but_never_recorded(self, plugin, scheduled):
+        self._send(scheduled, 3600)
+        assert "sent but never recorded - restart" in self._status(plugin)
+
+    def test_a_later_run_that_was_lost(self, plugin, logger, scheduled):
+        self._record(plugin, logger, 90000)
+        self._send(scheduled, 3600)
+        assert "sent but never recorded" in self._status(plugin)
+
+    def test_a_run_just_sent_is_given_time_to_arrive(self, plugin, scheduled):
+        self._send(scheduled, 5)
+        assert self._status(plugin) == "OK (has not run yet)"
+
+    def test_a_run_that_arrived(self, plugin, logger, scheduled):
+        self._send(scheduled, 3600)
+        self._record(plugin, logger, 3598)
+        assert self._status(plugin).endswith(": ok")
+
+    def test_last_run_at_without_a_send_is_not_a_lost_run(self, plugin, scheduled):
+        self._send(scheduled, 3600)
+        scheduled.total_run_count = 0
+        assert self._status(plugin) == "OK (has not run yet)"
+
+    def test_a_run_in_progress(self, plugin, logger, scheduled):
+        token = plugin._acquire_lock(logger)
+        self._send(scheduled, 3600)
+        self._record(plugin, logger, 3600, status="running", owner=token)
+        assert self._status(plugin).startswith("Running since ")
+
+    @pytest.mark.parametrize("lock", ["released", "stale", "taken by another"])
+    def test_a_running_record_without_its_lock_did_not_finish(self, plugin, logger, sched_paths, scheduled, lock):
+        token = plugin._acquire_lock(logger)
+        self._record(plugin, logger, 3600, status="running", owner=token)
+        if lock == "stale":
+            _age_lock(sched_paths, PluginConfig.OPERATION_LOCK_TIMEOUT_MINUTES + 5)
+        else:
+            plugin._release_lock(logger, token)
+            if lock == "taken by another":
+                assert plugin._acquire_lock(logger)
+        assert self._status(plugin).startswith("WARNING: Last run ")
+        assert "did not finish" in self._status(plugin)
+
+    def test_the_run_records_running_while_it_holds_the_lock(self, plugin, logger, scheduled, monkeypatch):
+        seen = []
+        _stub_steps(plugin, monkeypatch)
+
+        def _look(settings, logger, lock_owner=None):
+            seen.append(self._status(plugin))
+            return {"status": "ok", "message": "done"}
+        monkeypatch.setattr(plugin, "_sync_groups", _look)
+
+        plugin.run_scheduled_full_sync(self.SETTINGS, logger)
+
+        assert seen[0].startswith("Running since ")
+        assert self._status(plugin).endswith(": ok")
+
+
+def test_the_help_text_says_to_restart():
+    import inspect
+    source = inspect.getsource(sys.modules[Plugin.__module__])
+    assert "restart the Dispatcharr container once before relying on the schedule" in source

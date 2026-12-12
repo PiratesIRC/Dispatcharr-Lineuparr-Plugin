@@ -105,6 +105,10 @@ order, so a setting is listed where you will find it on screen.
 | Custom Cron Expression | string | *(blank)* | Five fields: minute, hour, day of month, month, day of week. |
 | Time Zone | string | Dispatcharr time zone | IANA name such as `America/New_York`. |
 
+**After installing or updating Lineuparr, restart the Dispatcharr container once
+before relying on the schedule.** The background worker learns which tasks it
+accepts when it starts, so a run sent before that restart can be lost.
+
 Dispatcharr does not tell a plugin when its settings are saved, so after changing
 any setting, press any Lineuparr button (**Show Status** is enough). The schedule
 is updated then, and the scheduled run uses the settings saved at that moment.
@@ -117,12 +121,17 @@ is updated then, and the scheduled run uses the settings saved at that moment.
   run. A failure in a later step lets the remaining steps run.
 - `skipped`: another Lineuparr operation was running.
 
+While a run is in progress they report `Running since`. They warn when the last
+run did not finish, and when a scheduled run was sent but never recorded. For the
+second, restart the Dispatcharr container.
+
 They report the schedule as `not active`, with the reason, when a schedule setting
 is invalid or the schedule could not be created. Any earlier schedule is removed,
 so correct the setting and press a button again.
 
-If the schedule is deleted outside Lineuparr (for example in the Django admin), it
-is not created again until a setting changes.
+If the schedule is deleted or disabled outside Lineuparr (for example in the
+Django admin), they report it as `not active`. It is created again when a setting
+changes.
 
 ### Advanced
 

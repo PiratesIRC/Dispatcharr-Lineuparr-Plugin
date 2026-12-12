@@ -244,6 +244,9 @@ class PluginConfig:
     OPERATION_LOCK_TIMEOUT_MINUTES = 10
     # How often a running loop moves its lock timestamp forward.
     LOCK_REFRESH_SECONDS = 30
+    # How long after Beat sends a scheduled run before the status treats it as
+    # lost. A run that arrives records itself as soon as it starts.
+    SCHEDULE_ARRIVAL_GRACE_SECONDS = 300
     # The usage reporter's directory: install id, send record and lock.
     USAGE_DATA_DIR = "/data/plugin_stats"
     # Newsflasharr attaches these reports, so they live in the shared folder it
@@ -868,7 +871,7 @@ class Plugin:
                     {"value": "monthly", "label": "Monthly"},
                     {"value": "custom", "label": "Custom (cron expression)"},
                 ],
-                "help_text": "Run Full Sync automatically on this schedule. Uses the same process as the manual Full Sync button (groups, channels, stream matching, EPG matching, logo assignment). Monthly uses Sync Day Of Month below; Custom ignores Sync Time/Sync Day/Sync Day Of Month entirely and uses the Custom Cron Expression instead.",
+                "help_text": "Run Full Sync automatically on this schedule. Uses the same process as the manual Full Sync button (groups, channels, stream matching, EPG matching, logo assignment). Monthly uses Sync Day Of Month below; Custom ignores Sync Time/Sync Day/Sync Day Of Month entirely and uses the Custom Cron Expression instead. After installing or updating Lineuparr, restart the Dispatcharr container once before relying on the schedule.",
             },
             {
                 "id": "auto_full_sync_time",
@@ -3037,6 +3040,10 @@ class Plugin:
         except Exception:
             last = None
 
+        problem = self._schedule_delivery_problem(last)
+        if problem:
+            return {"Setting": "Automatic Full Sync", "Value": when, "Status": f"WARNING: {problem}"}
+
         if not last:
             return {"Setting": "Automatic Full Sync", "Value": when, "Status": "OK (has not run yet)"}
 
@@ -3048,6 +3055,19 @@ class Plugin:
             ran_at = format_local_timestamp(datetime.fromisoformat(ran_at).timestamp())
         except (TypeError, ValueError, OverflowError, OSError):
             pass  # an unreadable value is shown as it was saved
+
+        if status == "running":
+            if self._lock_is_held(last.get("owner")):
+                return {"Setting": "Automatic Full Sync", "Value": when, "Status": f"Running since {ran_at}"}
+            # It may have finished between reading the record and the lock.
+            latest = self._load_schedule_state()
+            if latest and latest.get("status") != "running":
+                return self._schedule_status_row(settings)
+            return {
+                "Setting": "Automatic Full Sync",
+                "Value": when,
+                "Status": f"WARNING: Last run {ran_at} did not finish - check the container log",
+            }
         # Capped: this row gets appended to the Plugin Status toast message,
         # which Dispatcharr's own UI cuts at roughly 280 characters, so an
         # uncapped exception message here could push the "Automatic Full
@@ -3057,6 +3077,56 @@ class Plugin:
         if status in ("error", "warning"):
             summary = f"WARNING: {summary}"
         return {"Setting": "Automatic Full Sync", "Value": when, "Status": summary}
+
+    def _schedule_delivery_problem(self, last):
+        """Why a schedule with valid settings will not run or is not running,
+        or None. `last` is the saved run record.
+
+        Reads the schedule row and never writes, and is called only from the
+        status row, so ordinary actions do not query the database for it.
+        """
+        try:
+            from django_celery_beat.models import PeriodicTask
+        except ImportError:
+            return None  # _reconcile_schedule records this reason itself
+        try:
+            row = PeriodicTask.objects.filter(name=PluginConfig.SCHEDULE_TASK_NAME).first()
+        except Exception as e:
+            return f"could not check the schedule: {str(e)[:80]}"
+        if row is None or not row.enabled:
+            return ("not active - the schedule was removed or disabled outside Lineuparr. "
+                    "Change a schedule setting, then click Show Status")
+
+        # total_run_count rises only when Beat sends the task. last_run_at alone
+        # is not enough: django-celery-beat also fills it in for a new row.
+        if not (getattr(row, "total_run_count", 0) and getattr(row, "last_run_at", None)):
+            return None
+        sent = row.last_run_at.timestamp()
+        grace = PluginConfig.SCHEDULE_ARRIVAL_GRACE_SECONDS
+        if time.time() - sent <= grace:
+            return None  # it may still be on its way to the worker
+        try:
+            recorded = datetime.fromisoformat(last["ran_at"]).timestamp()
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            recorded = None
+        if recorded is not None and sent - recorded <= grace:
+            return None
+        return "a scheduled run was sent but never recorded - restart the Dispatcharr container"
+
+    def _lock_is_held(self, owner):
+        """True when a lock file carries this owner and is not stale."""
+        if not owner:
+            return False
+        for lock_file in storage.operation_lock_files(PluginConfig):
+            try:
+                with open(lock_file, 'r') as f:
+                    data = json.load(f)
+                age = (datetime.now() - datetime.fromisoformat(data['timestamp'])).total_seconds() / 60
+                if data.get('owner') == owner and age < PluginConfig.OPERATION_LOCK_TIMEOUT_MINUTES:
+                    return True
+            except Exception:
+                continue
+        return False
 
     def _trigger_frontend_refresh(self, logger):
         """Tell the Dispatcharr UI to refetch the channel list.
@@ -5125,9 +5195,9 @@ class Plugin:
         Skips, without raising, if a different operation already holds the
         lock - a Celery retry would just collide with the still-running
         operation again - per the issue's "skip rather than overlap"
-        requirement. Records the status _do_full_sync returns, with its
-        message when that is not "ok", for Validate Settings / Plugin Status
-        to show, via _save_schedule_state.
+        requirement. Records "running" with the lock token as the run starts,
+        then the status _do_full_sync returns, with its message when that is
+        not "ok", for Validate Settings / Plugin Status to show.
 
         The run goes through _run_inline so that the steps know they are
         nested. This method itself runs in a Celery task, where without that
@@ -5150,18 +5220,23 @@ class Plugin:
             return skipped()
 
         try:
-            result = self._run_inline(self._do_full_sync, (settings, logger, lock_owner))
-            if result is _BUSY:
-                return skipped()
-        except Exception as e:
-            logger.exception(f"{LOG_PREFIX} Automatic Full Sync failed: {e}")
-            result = action_result("error", str(e))
+            # The owner lets the status tell a run in progress from one that died.
+            self._save_schedule_state(
+                {"ran_at": ran_at, "status": "running", "message": "", "owner": lock_owner}, logger,
+            )
+            try:
+                result = self._run_inline(self._do_full_sync, (settings, logger, lock_owner))
+                if result is _BUSY:
+                    return skipped()
+            except Exception as e:
+                logger.exception(f"{LOG_PREFIX} Automatic Full Sync failed: {e}")
+                result = action_result("error", str(e))
+            status = result.get("status", "error")
+            message = "" if status == "ok" else result_text(result)
+            # Saved before the lock goes, so "running" never shows without it.
+            self._save_schedule_state({"ran_at": ran_at, "status": status, "message": message}, logger)
         finally:
             self._release_lock(logger, lock_owner)
-
-        status = result.get("status", "error")
-        message = "" if status == "ok" else result_text(result)
-        self._save_schedule_state({"ran_at": ran_at, "status": status, "message": message}, logger)
         self._report_usage(settings, logger)
         return result
 
