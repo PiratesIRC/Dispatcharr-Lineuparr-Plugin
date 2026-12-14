@@ -236,17 +236,29 @@ def _normalize_country_token(tok):
     return mapped if mapped in _KNOWN_COUNTRY_CODES else None
 
 
+# "AT&T: ESPN", "AT&T | ESPN", "AT&T - ESPN": the provider, then the channel
+# (issue #41). A separator is required, and a hyphen needs a space on at least
+# one side, so "AT&T SportsNet Pittsburgh" keeps its name.
+_ATT_PREFIX_RE = re.compile(
+    r'^\s*AT\s?&\s?T(?:\s*[:|┃│]\s*|\s+-\s*|-\s+)(?=\S)', re.IGNORECASE)
+
+
 def detect_stream_country(name):
     """Detect ISO-2 country code from a stream name's leading prefix marker.
 
     Recognizes: `(US) ...`, `(USA) ...`, `US: ...`, `MEX: ...`, `(PLUTO UK) ...`
-    (case-insensitive).
+    (case-insensitive). `AT&T: ...` is US, because AT&T sells television only
+    there, unless a country marker follows it.
     Returns None when no recognized marker is present (so callers can accept
     unlabeled streams). Also returns None for look-alike prefixes like `NBC`
     or `FOX` that match the shape but aren't in the country whitelist.
     """
     if not name:
         return None
+
+    m = _ATT_PREFIX_RE.match(name)
+    if m:
+        return detect_stream_country(name[m.end():]) or "US"
 
     # Pluto path uses its own full-country-name map rather than _normalize_country_token
     # (which reads _ISO3_TO_ISO2). The whitelist intersection is still enforced here.
@@ -459,9 +471,10 @@ class FuzzyMatcher(FuzzyMatcherCore):
         self._usa_form_cache = {}
 
     def normalize_name(self, name, *args, **kwargs):
-        """The core normalization, plus the country tags and one-character
-        names it does not cover. A result of two or more characters differs from
-        the core only where a leading country tag was removed."""
+        """The core normalization, plus the AT&T prefix, the country tags and the
+        one-character names it does not cover. A result of two or more characters
+        differs from the core only where a leading tag was removed."""
+        name = _ATT_PREFIX_RE.sub('', name)
         m = _LEADING_COUNTRY_TAG_RE.match(name)
         if m and _normalize_country_token(m.group(1)):
             name = name[m.end():]
