@@ -123,7 +123,8 @@ is updated then, and the scheduled run uses the settings saved at that moment.
 
 While a run is in progress they report `Running since`. They warn when the last
 run did not finish, and when a scheduled run was sent but never recorded. For the
-second, restart the Dispatcharr container.
+second, restart the Dispatcharr container. That warning stays until the next
+scheduled run is recorded.
 
 They report the schedule as `not active`, with the reason, when a schedule setting
 is invalid or the schedule could not be created. Any earlier schedule is removed,

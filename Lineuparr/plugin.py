@@ -3105,6 +3105,8 @@ class Plugin:
         grace = PluginConfig.SCHEDULE_ARRIVAL_GRACE_SECONDS
         if time.time() - sent <= grace:
             return None  # it may still be on its way to the worker
+        if not self._sent_on_schedule(row):
+            return None
         try:
             recorded = datetime.fromisoformat(last["ran_at"]).timestamp()
         except (KeyError, TypeError, ValueError, OverflowError, OSError):
@@ -3112,6 +3114,28 @@ class Plugin:
         if recorded is not None and sent - recorded <= grace:
             return None
         return "a scheduled run was sent but never recorded - restart the Dispatcharr container"
+
+    @staticmethod
+    def _sent_on_schedule(row):
+        """True when the row's last_run_at falls on a minute its schedule names,
+        or the minute after, so that Beat sending the task explains it.
+
+        Switching the plugin off and on sets last_run_at to the time of the
+        switch and keeps total_run_count, which otherwise looks like a run that
+        was sent and lost. A run Beat sends late, because the container was down
+        when it was due, is not recognized here, so its loss is not reported.
+        """
+        try:
+            cron = row.schedule
+            for minutes_late in (0, 1):
+                due = (row.last_run_at - timedelta(minutes=minutes_late)).astimezone(cron.tz)
+                if (due.minute in cron.minute and due.hour in cron.hour
+                        and due.day in cron.day_of_month and due.month in cron.month_of_year
+                        and due.isoweekday() % 7 in cron.day_of_week):
+                    return True
+        except Exception:
+            pass  # an unreadable schedule is not evidence that a run was lost
+        return False
 
     def _lock_is_held(self, owner):
         """True when a lock file carries this owner and is not stale."""

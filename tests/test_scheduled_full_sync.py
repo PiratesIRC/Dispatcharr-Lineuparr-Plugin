@@ -986,6 +986,18 @@ class TestLastRunTimeZone:
 
 # --- Fourth review round: a schedule that looks fine but never runs ----------
 
+def _crontab_at(when, tz=None, **fields):
+    """The parts of Celery's parsed crontab that the status reads, for a
+    schedule due at the minute of `when`, every day unless `fields` says so."""
+    from datetime import timezone
+    local = when.astimezone(tz or timezone.utc)
+    return types.SimpleNamespace(**{
+        "tz": tz or timezone.utc, "minute": {local.minute}, "hour": {local.hour},
+        "day_of_month": set(range(1, 32)), "month_of_year": set(range(1, 13)),
+        "day_of_week": set(range(7)), **fields,
+    })
+
+
 class TestScheduleThatNeverRuns:
     SETTINGS = {"auto_full_sync": "daily", "auto_full_sync_time": "03:00",
                 "auto_full_sync_timezone": "UTC"}
@@ -1004,6 +1016,13 @@ class TestScheduleThatNeverRuns:
     def _send(self, row, seconds_ago):
         from datetime import timezone
         row.total_run_count += 1
+        row.last_run_at = datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)
+        row.schedule = _crontab_at(row.last_run_at)
+
+    def _reenable(self, row, seconds_ago):
+        """What Dispatcharr writes when the plugin is switched off and on:
+        last_run_at becomes the time of the switch and the run count stays."""
+        from datetime import timezone
         row.last_run_at = datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)
 
     def _record(self, plugin, logger, seconds_ago, status="ok", **extra):
@@ -1044,6 +1063,42 @@ class TestScheduleThatNeverRuns:
         self._send(scheduled, 3600)
         scheduled.total_run_count = 0
         assert self._status(plugin) == "OK (has not run yet)"
+
+    def test_switching_the_plugin_off_and_on_is_not_a_lost_run(self, plugin, logger, scheduled):
+        self._send(scheduled, 10 * 3600)
+        self._record(plugin, logger, 10 * 3600 - 2)
+        self._reenable(scheduled, 3600)
+        assert self._status(plugin).endswith(": ok")
+
+    def test_a_run_lost_after_the_plugin_was_switched_off_and_on(self, plugin, logger, scheduled):
+        self._record(plugin, logger, 30 * 3600)
+        self._reenable(scheduled, 10 * 3600)
+        self._send(scheduled, 3600)
+        assert "sent but never recorded" in self._status(plugin)
+
+    def test_a_schedule_that_cannot_be_read_does_not_raise(self, plugin, scheduled):
+        self._send(scheduled, 3600)
+        scheduled.schedule = None
+        assert self._status(plugin) == "OK (has not run yet)"
+
+    @pytest.mark.parametrize("sent, fields, expected", [
+        ("2026-12-13T09:00:02+00:00", {}, True),                        # 03:00:02 in Chicago
+        ("2026-12-13T09:01:01+00:00", {}, True),                        # sent a little late
+        ("2026-12-13T09:05:00+00:00", {}, False),
+        ("2026-12-13T08:59:59+00:00", {}, False),                       # before it was due
+        ("2026-12-13T03:00:02+00:00", {}, False),                       # 03:00 UTC is not 03:00 there
+        ("2026-12-13T09:00:02+00:00", {"day_of_week": {0}}, True),      # a Sunday, which cron calls 0
+        ("2026-12-13T09:00:02+00:00", {"day_of_week": {1}}, False),
+        ("2026-12-13T09:00:02+00:00", {"day_of_month": {14}}, False),
+        ("2026-12-13T09:00:02+00:00", {"month_of_year": {11}}, False),
+    ])
+    def test_only_a_scheduled_minute_counts_as_a_send(self, plugin, sent, fields, expected):
+        from datetime import timezone
+        chicago = timezone(timedelta(hours=-6))
+        due = datetime(2026, 12, 13, 3, 0, tzinfo=chicago)
+        row = types.SimpleNamespace(
+            last_run_at=datetime.fromisoformat(sent), schedule=_crontab_at(due, chicago, **fields))
+        assert plugin._sent_on_schedule(row) is expected
 
     def test_a_run_in_progress(self, plugin, logger, scheduled):
         token = plugin._acquire_lock(logger)
