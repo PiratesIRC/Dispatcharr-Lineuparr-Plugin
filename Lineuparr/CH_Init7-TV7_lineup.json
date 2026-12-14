@@ -1,9 +1,9 @@
 {
   "package": "Init7 TV7 (Schweiz)",
   "date": "2026-12-09",
-  "description": "Init7 TV7 Senderliste plus frei empfangbare Schweizer HLS-Sender (Netplus, Infomaniak), Schweizer Sender zuerst, danach nach Land gruppiert",
-  "source": "https://api.init7.net/tvchannels.m3u (Reihenfolge nach Init7 ordernum), ergänzt mit den öffentlichen IPTV-CH Listen von Netplus und Infomaniak",
-  "notes": "Nummernblöcke sind ein Vorschlag: 1 Schweiz, 40 News, 50 Sport, 60 Kinder, 65 Themen, 75 Regional, 100 DE, 180 AT, 200 FR, 300 IT, 400 UK, 500 TR, 600 International. Keine offiziellen Swisscom-Nummern.",
+  "description": "Init7 TV7 Senderliste plus frei empfangbare Schweizer Sender, Schweizer Sender zuerst, danach nach Land gruppiert",
+  "source": "https://api.init7.net/tvchannels.m3u (Reihenfolge nach Init7 ordernum), plus frei empfangbare Schweizer Sender",
+  "notes": "Nummernblöcke sind ein Vorschlag: 1 Schweiz, 40 News, 50 Sport, 60 Kinder, 65 Themen, 75 Regional, 100 DE, 180 AT, 200 FR, 300 IT, 400 UK, 500 TR, 600 International. Keine offiziellen Kanalnummern.",
   "categories": {
     "Schweiz": [
       {
@@ -408,7 +408,8 @@
       },
       {
         "name": "n-tv",
-        "number": 130
+        "number": 130,
+        "aliases": ["ntv"]
       },
       {
         "name": "WELT",
