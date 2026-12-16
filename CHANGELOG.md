@@ -2,12 +2,18 @@
 
 Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
-## 1.26.3460219 (2026-12-12)
+## 1.26.3500141 (2026-12-16)
 
-This version needs Dispatcharr 0.34.0 or newer, as before.
+This version needs Dispatcharr 0.34.0 or newer, as before. It includes the fixes from 1.26.3460219, which was not released on its own.
+
+### Added
+
+- Automatic Full Sync runs Full Sync on a schedule: daily, weekly, monthly or a custom cron expression, in Dispatcharr's time zone or one you set. It is off by default. A scheduled run is skipped when another Lineuparr operation is running. Show Status and Validate Settings report the last scheduled run. After installing or updating, restart the Dispatcharr container once before relying on the schedule (PR #33 by sbcrumb, closes #31).
+- Swiss lineup `CH_Init7-TV7_lineup.json`: Init7 TV7 plus free Swiss channels, 267 channels (PR #40 by Maxren2).
 
 ### Fixed
 
+- A stream name that starts with `AT&T:` now matches its channel. The prefix counts as United States unless a country tag follows it (issue #41).
 - A stream name that ends in USA now matches its channel, for example `TBS USA` on the channel `TBS`. It is treated as a United States stream, so it stays off a lineup for another country. Names that contain USA, such as `5 USA`, `USA Network` and `Faith TV USA`, match as before (issue #39).
 - A country tag followed by a bar, or by a hyphen with a space beside it, is now removed for every country Lineuparr knows. `CH| SRF 1` matches `SRF 1`, as `CH: SRF 1` already did.
 - Channels named `n-tv`, `K-TV` and `ONE` now match streams with the same name. Their names were shortened to one character, which matched nothing.
