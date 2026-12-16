@@ -8,8 +8,8 @@ PLUGIN_SOURCE = pathlib.Path(__file__).resolve().parent.parent / "Lineuparr" / "
 
 # Every PluginConfig constant the table of storage.py rebinds, plus the lock.
 STATE_NAMES = (
-    "STATE_FILE", "PROGRESS_FILE", "CHANNEL_COUNT_LEDGER_FILE", "OPERATION_LOCK_FILE",
-    "USAGE_DATA_DIR", "REPORT_DIR",
+    "STATE_FILE", "PROGRESS_FILE", "SCHEDULE_STATE_FILE", "SCHEDULE_RECONCILE_HASH_FILE",
+    "CHANNEL_COUNT_LEDGER_FILE", "OPERATION_LOCK_FILE", "USAGE_DATA_DIR", "REPORT_DIR",
 )
 
 

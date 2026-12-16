@@ -27,6 +27,8 @@ ROLLOUT_DUAL_PATHS = True
 _BIND_TABLE = (
     ("STATE_FILE", "file", "lineuparr_state.json"),
     ("PROGRESS_FILE", "file", "lineuparr_progress.json"),
+    ("SCHEDULE_STATE_FILE", "file", "lineuparr_schedule_state.json"),
+    ("SCHEDULE_RECONCILE_HASH_FILE", "file", "lineuparr_schedule_reconcile_hash.json"),
     ("CHANNEL_COUNT_LEDGER_FILE", "tally", "lineuparr_channel_counts.jsonl"),
     ("OPERATION_LOCK_FILE", "nocopy", None),
     ("USAGE_DATA_DIR", "usage_dir", "usage"),

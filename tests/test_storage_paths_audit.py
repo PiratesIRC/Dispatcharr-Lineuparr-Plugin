@@ -32,6 +32,8 @@ CONFIG_LITERALS = {
     "/data/lineuparr_channel_counts.jsonl",
     "/data/lineuparr_state.json",
     "/data/lineuparr_progress.json",
+    "/data/lineuparr_schedule_state.json",
+    "/data/lineuparr_schedule_reconcile_hash.json",
     "/data/lineuparr_operation.lock",
     "/data/plugin_stats",
     "/data/lineuparr_reports",
