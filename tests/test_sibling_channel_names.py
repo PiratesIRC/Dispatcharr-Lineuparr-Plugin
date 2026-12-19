@@ -121,3 +121,16 @@ def test_u_and_yesterday_keeps_the_yesterday_stream(matcher):
     got = names(matcher.match_all_streams("U&Yesterday", ["UK: YESTERDAY"], CHANNEL_ALIASES,
                                           lineup_country="UK"))
     assert got == ["UK: YESTERDAY"]
+
+
+@pytest.mark.parametrize("channel,stream", [
+    ("U&Gold", "UK: GOLD"),
+    ("U&Alibi", "UK: ALIBI"),
+])
+def test_mixed_case_uktv_names_reach_their_short_name_stream(matcher, channel, stream):
+    """UK_Combined and UK_SkyTV_ENG_simple spell these "U&Gold" and "U&Alibi";
+    the alias table had them only as "U&GOLD" and "U&alibi", and alias keys are
+    matched case-sensitively (measured: no match on the live UK_Combined
+    preview, 2026-12-19)."""
+    got = names(matcher.match_all_streams(channel, [stream], CHANNEL_ALIASES, lineup_country="UK"))
+    assert got == [stream]

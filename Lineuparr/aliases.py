@@ -274,11 +274,15 @@ CHANNEL_ALIASES = {
     "Sky Showcase": ["NEW UKHD Sky Showcase", "UKSD: Sky Showcase +1"],
     "U&Dave": ["HEVC HD U&Dave", "U and Dave HD", "UK: Dave", "Dave"],
     "U&GOLD": ["HEVC HD U&GOLD", "U and GOLD HD", "UK: Gold", "Gold"],
+    # Alias keys are matched case-sensitively: UK_Combined and UK_SkyTV_ENG spell these
+    # three in mixed case, so each needs its own key. U&Alibi leaves out alibi+1:
+    # UK_Combined carries U&Alibi +1 as its own channel.
+    "U&Gold": ["HEVC HD U&GOLD", "U and GOLD HD", "UK: Gold", "Gold"],
     "U&W": ["U and W HD", "U and W+1", "UK: U&W (Watch)"],
     "U&YESTERDAY": ["U and YESTERDAY", "UK FHD YESTERDAY", "Yesterday"],
-    # Alias keys are matched case-sensitively: UK_Combined and UK_SkyTV_ENG spell it this way.
     "U&Yesterday": ["U and YESTERDAY", "UK FHD YESTERDAY", "Yesterday"],
     "U&alibi": ["U and alibi HD", "alibi+1", "UK: alibi", "Alibi"],
+    "U&Alibi": ["U and alibi HD", "UK: alibi", "Alibi"],
     "U&Drama": ["U and Drama", "U and Drama HD", "U and Drama +1"],
     # Reverse aliases - lineup uses pre-rebrand short name, EPG has U& prefix.
     "Dave": ["U&Dave", "U&Dave HD", "Dave"],
