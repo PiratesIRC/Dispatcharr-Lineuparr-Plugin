@@ -4,28 +4,15 @@ Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
 ## 1.26.3532136 (2026-12-19)
 
-### Fixed
-
-- The UKTV timeshift channels `U&Gold +1` and `U&Alibi +1` now match streams named `UK: GOLD +1` and `UK: ALIBI +1`. No alias existed for either channel. `U&Gold` and `U&Alibi` still do not take the +1 streams.
-
-## 1.26.3532016 (2026-12-19)
-
-### Fixed
-
-- The UKTV channels `U&Yesterday`, `U&Gold` and `U&Alibi`, spelled this way in `UK_Combined` and the Sky TV England lineups, now match streams named with the old short names (`UK: YESTERDAY`, `UK: GOLD`, `UK: ALIBI`). The alias table had these channels only as `U&YESTERDAY`, `U&GOLD` and `U&alibi`, and alias names must match the lineup's spelling exactly.
-
-## 1.26.3531955 (2026-12-19)
-
-### Fixed
-
-- A stream named `WETV` (for example `WETV USA` or `US: WETV`) now matches the channel `WE tv`. The new alias does not make `WE tv` take a stream named `All Reality WeTV`, which is a separate channel (issue #39).
-- A stream named exactly like one channel of the lineup no longer goes to a different channel by a near match. For example, in a lineup with both `Spectrum SportsNet` and `Spectrum SportsNet LA`, the streams `Spectrum SportsNet` and `Spectrum SportsNet USA` now go only to `Spectrum SportsNet` (issue #39). Exact and alias matches are not affected, and names that differ only by accents still share streams.
-
-## 1.26.3531149 (2026-12-19)
+This version needs Dispatcharr 0.34.0 or newer, as before. It includes the fixes from 1.26.3531149, 1.26.3531955 and 1.26.3532016, which were not released on their own.
 
 ### Fixed
 
 - A manual Full Sync now holds one operation lock from its first step to its last, as a scheduled run does. Before, the lock was released after each step, so a scheduled Full Sync or another Lineuparr action could start between two steps. A Full Sync started while another operation holds the lock stops before its first step with "Another operation is in progress. Try again later."
+- A stream named `WETV` (for example `WETV USA` or `US: WETV`) now matches the channel `WE tv`. The new alias does not make `WE tv` take a stream named `All Reality WeTV`, which is a separate channel (issue #39).
+- A stream named exactly like one channel of the lineup no longer goes to a different channel by a near match. For example, in a lineup with both `Spectrum SportsNet` and `Spectrum SportsNet LA`, the streams `Spectrum SportsNet` and `Spectrum SportsNet USA` now go only to `Spectrum SportsNet` (issue #39). Exact and alias matches are not affected, and names that differ only by accents still share streams.
+- The UKTV channels `U&Yesterday`, `U&Gold` and `U&Alibi`, spelled this way in `UK_Combined` and the Sky TV England lineups, now match streams named with the old short names (`UK: YESTERDAY`, `UK: GOLD`, `UK: ALIBI`). The alias table had these channels only as `U&YESTERDAY`, `U&GOLD` and `U&alibi`, and alias names must match the lineup's spelling exactly.
+- The UKTV timeshift channels `U&Gold +1` and `U&Alibi +1` now match streams named `UK: GOLD +1` and `UK: ALIBI +1`. No alias existed for either channel. `U&Gold` and `U&Alibi` still do not take the +1 streams.
 
 ## 1.26.3500141 (2026-12-16)
 
