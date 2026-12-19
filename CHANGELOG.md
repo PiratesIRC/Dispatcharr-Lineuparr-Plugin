@@ -2,6 +2,12 @@
 
 Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
+## 1.26.3532016 (2026-12-19)
+
+### Fixed
+
+- The UKTV channels `U&Yesterday`, `U&Gold` and `U&Alibi`, spelled this way in `UK_Combined` and the Sky TV England lineups, now match streams named with the old short names (`UK: YESTERDAY`, `UK: GOLD`, `UK: ALIBI`). The alias table had these channels only as `U&YESTERDAY`, `U&GOLD` and `U&alibi`, and alias names must match the lineup's spelling exactly.
+
 ## 1.26.3531955 (2026-12-19)
 
 ### Fixed
