@@ -2,6 +2,12 @@
 
 Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
+## 1.26.3532136 (2026-12-19)
+
+### Fixed
+
+- The UKTV timeshift channels `U&Gold +1` and `U&Alibi +1` now match streams named `UK: GOLD +1` and `UK: ALIBI +1`. No alias existed for either channel. `U&Gold` and `U&Alibi` still do not take the +1 streams.
+
 ## 1.26.3532016 (2026-12-19)
 
 ### Fixed
