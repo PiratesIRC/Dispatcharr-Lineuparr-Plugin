@@ -2,6 +2,12 @@
 
 Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
+## 1.26.3531149 (2026-12-19)
+
+### Fixed
+
+- A manual Full Sync now holds one operation lock from its first step to its last, as a scheduled run does. Before, the lock was released after each step, so a scheduled Full Sync or another Lineuparr action could start between two steps. A Full Sync started while another operation holds the lock stops before its first step with "Another operation is in progress. Try again later."
+
 ## 1.26.3500141 (2026-12-16)
 
 This version needs Dispatcharr 0.34.0 or newer, as before. It includes the fixes from 1.26.3460219, which was not released on its own.
