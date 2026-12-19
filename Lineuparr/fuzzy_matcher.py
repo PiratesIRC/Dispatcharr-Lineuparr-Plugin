@@ -691,6 +691,11 @@ class FuzzyMatcher(FuzzyMatcherCore):
     # (WWORDT), and lineup data uses both.
     _CALLSIGN_SHAPE = re.compile(r'^[KW][A-Z]{2,4}$')
     _CALLSIGN_SUFFIX = re.compile(r'(TV|DT|CD|LP|LD)$')
+    # Network names with callsign shape that an alias may carry. Read as a
+    # callsign, the alias "WETV" made the channel WE tv take every stream with
+    # the word WETV in it, including the separate channel All Reality WeTV.
+    # Lineuparr only: the shared core denylist is a four-plugin change.
+    _ALIAS_CALLSIGN_EXCLUDED = frozenset({"WETV"})
 
     def _alias_callsign(self, alias):
         """Return the bare callsign an alias declares, or None.
@@ -718,7 +723,7 @@ class FuzzyMatcher(FuzzyMatcherCore):
 
         if not self._CALLSIGN_SHAPE.match(stem):
             return None
-        if stem in self._CALLSIGN_DENYLIST:
+        if stem in self._CALLSIGN_DENYLIST or stem in self._ALIAS_CALLSIGN_EXCLUDED:
             return None
         return stem
 

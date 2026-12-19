@@ -111,6 +111,7 @@ CHANNEL_ALIASES = {
     "AMC": ["AMC", "AMC US"],
     "BBC America": ["BBC America", "BBCA"],
     "CleoTV": ["Cleo TV", "CleoTV"],
+    "WE tv": ["WE tv", "WE TV", "WETV"],
     "BET": ["BET", "Black Entertainment Television"],
     "E!": ["E!", "E Entertainment", "E! Entertainment", "E! Entertainment Television"],
     "Freeform": ["Freeform", "ABC Family"],
