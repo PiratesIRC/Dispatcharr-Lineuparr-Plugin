@@ -1,0 +1,110 @@
+"""A stream named exactly as another channel of the same lineup does not reach
+this channel by substring or fuzzy matching.
+
+Reported on issue #39 (2026-12-16): "Spectrum SportsNet USA" and a plain
+"Spectrum SportsNet" matched the separate channel "Spectrum SportsNet LA" at
+86 by substring, in lineups that carry both channels (US_DirecTV-Premier 690
+and 691). Alias and exact matches stay, so "Fox Sports 1 USA" still reaches
+"FOX Sports" by alias. The callsign step is left as it is: a shared
+high-confidence callsign means the same station.
+"""
+import pytest
+from Lineuparr.aliases import CHANNEL_ALIASES
+from Lineuparr.fuzzy_matcher import FuzzyMatcher
+
+SPECTRUM = ["Spectrum SportsNet", "Spectrum SportsNet LA"]
+STREAMS = ["Spectrum SportsNet USA", "Spectrum SportsNet", "US: Spectrum SportsNet",
+           "Spectrum SportsNet LA", "US: Spectrum SportsNet LA HD"]
+
+
+@pytest.fixture
+def matcher():
+    return FuzzyMatcher(match_threshold=80)
+
+
+def names(results):
+    return sorted(r[0] for r in results)
+
+
+@pytest.mark.parametrize("country", [None, "US"])
+def test_the_la_channel_no_longer_takes_the_other_channels_streams(matcher, country):
+    matcher.set_lineup_channel_names(SPECTRUM)
+    got = names(matcher.match_all_streams("Spectrum SportsNet LA", STREAMS, CHANNEL_ALIASES,
+                                          lineup_country=country))
+    assert got == ["Spectrum SportsNet LA", "US: Spectrum SportsNet LA HD"]
+
+
+def test_the_shorter_channel_keeps_its_own_streams(matcher):
+    matcher.set_lineup_channel_names(SPECTRUM)
+    got = names(matcher.match_all_streams("Spectrum SportsNet", STREAMS, CHANNEL_ALIASES,
+                                          lineup_country="US"))
+    assert "Spectrum SportsNet USA" in got and "Spectrum SportsNet" in got
+    assert "US: Spectrum SportsNet" in got
+
+
+def test_without_lineup_names_nothing_changes(matcher):
+    got = names(matcher.match_all_streams("Spectrum SportsNet LA", STREAMS, CHANNEL_ALIASES,
+                                          lineup_country="US"))
+    assert "Spectrum SportsNet USA" in got and "Spectrum SportsNet" in got
+
+
+def test_a_lineup_without_the_sibling_is_unchanged(matcher):
+    matcher.set_lineup_channel_names(["Spectrum SportsNet LA", "ESPN"])
+    got = names(matcher.match_all_streams("Spectrum SportsNet LA", ["Spectrum SportsNet"], CHANNEL_ALIASES,
+                                          lineup_country="US"))
+    assert got == ["Spectrum SportsNet"]
+
+
+def test_an_alias_match_to_a_sibling_named_stream_is_kept(matcher):
+    matcher.set_lineup_channel_names(["FS1", "FOX Sports"])
+    got = names(matcher.match_all_streams("FOX Sports", ["Fox Sports 1 USA"], CHANNEL_ALIASES,
+                                          lineup_country="US"))
+    assert got == ["Fox Sports 1 USA"]
+
+
+def test_an_hd_twin_of_the_same_name_is_not_a_sibling(matcher):
+    matcher.set_lineup_channel_names(["WFOR", "WFOR HD"])
+    got = names(matcher.match_all_streams("WFOR HD", ["US: WFOR"], {"WFOR HD": ["WFOR"]},
+                                          lineup_country="US"))
+    assert got == ["US: WFOR"]
+
+
+def test_empty_and_short_names_are_ignored(matcher):
+    matcher.set_lineup_channel_names(["", None, "W", "Spectrum SportsNet"])
+    assert "spectrumsportsnet" in matcher.sibling_channel_norms
+
+
+def test_the_plugin_gives_the_whole_lineup_to_the_matcher(matcher, monkeypatch):
+    """Single channel mode narrows the lineup to one channel; the names must
+    still come from the whole lineup, or the rule could never fire there."""
+    import logging
+
+    from Lineuparr.plugin import Plugin
+    plugin = Plugin()
+    lineup = {"categories": {"Sports": [{"name": "Spectrum SportsNet", "number": 691},
+                                        {"name": "Spectrum SportsNet LA", "number": 690}]}}
+    monkeypatch.setattr(plugin, "_load_lineup", lambda s, l: lineup)
+    plugin._set_sibling_channel_names(matcher, {"single_channel_name": "Spectrum SportsNet LA"},
+                                      logging.getLogger("test"))
+    assert matcher.sibling_channel_norms == {"spectrumsportsnet", "spectrumsportsnetla"}
+
+
+def test_the_plugin_helper_never_raises(matcher, monkeypatch):
+    import logging
+
+    from Lineuparr.plugin import Plugin
+    plugin = Plugin()
+
+    def boom(s, l):
+        raise RuntimeError("lineup file missing")
+    monkeypatch.setattr(plugin, "_load_lineup", boom)
+    plugin._set_sibling_channel_names(matcher, {}, logging.getLogger("test"))
+    assert matcher.sibling_channel_norms == frozenset()
+
+
+def test_an_accent_twin_still_shares_its_streams(matcher):
+    """DO_Claro carries "Color Visi\u00f3n" and "Color Vision HD", one channel
+    in SD and HD. A fuzzy score of 100 is let through, as before the rule."""
+    matcher.set_lineup_channel_names(["Color Visi\u00f3n", "Color Vision HD"])
+    got = names(matcher.match_all_streams("Color Visi\u00f3n", ["Color Vision HD"], CHANNEL_ALIASES))
+    assert got == ["Color Vision HD"]

@@ -3545,6 +3545,7 @@ class Plugin:
             if lineup.get("status") == "error":
                 return lineup
             matcher = self._init_fuzzy_matcher(settings, logger)
+            self._set_sibling_channel_names(matcher, settings, logger)
             alias_map_for = self._alias_map_provider(settings, logger)
             upgrade_twin_set = self._get_upgrade_twin_set(settings, lineup, matcher)
             streams = self._get_all_streams(settings, logger)
@@ -4316,6 +4317,18 @@ class Plugin:
         new_lineup["categories"] = filtered_categories
         return new_lineup
 
+    def _set_sibling_channel_names(self, matcher, settings, logger):
+        """Give the matcher every channel name of the WHOLE lineup, also in
+        single channel mode, so a stream named as another channel is not
+        given to this one by substring or fuzzy score. Never raises."""
+        try:
+            lineup = self._load_lineup(settings, logger)
+            names = [entry.get("name") for chs in (lineup.get("categories") or {}).values()
+                     for entry in chs if isinstance(entry, dict)]
+            matcher.set_lineup_channel_names(names)
+        except Exception as e:
+            logger.warning(f"{LOG_PREFIX} Could not read the lineup channel names: {e}")
+
     def _load_filtered_lineup(self, settings, logger):
         """Load the lineup, then narrow it to `single_channel_name` if set.
 
@@ -4346,6 +4359,7 @@ class Plugin:
                 return lineup
             prefix = self._get_group_prefix(settings, lineup)
             matcher = self._init_fuzzy_matcher(settings, logger)
+            self._set_sibling_channel_names(matcher, settings, logger)
             alias_map_for = self._alias_map_provider(settings, logger)
             rate_limiter = SmartRateLimiter(settings.get("rate_limiting", PluginConfig.DEFAULT_RATE_LIMITING))
             lineup_cc, _ = self._parse_lineup_filename(settings.get("lineup_file", ""))

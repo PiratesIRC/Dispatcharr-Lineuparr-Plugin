@@ -467,6 +467,9 @@ class FuzzyMatcher(FuzzyMatcherCore):
         # re-tested against every stream for every lineup channel, so compiling
         # once per callsign matters.
         self._alias_callsign_patterns = {}
+        # Normalized names of the other channels in the lineup being matched,
+        # set by set_lineup_channel_names. Empty means no lineup-wide rule.
+        self.sibling_channel_norms = frozenset()
         # Stream name -> its "US: ..." form, or None (see _usa_tagged_form).
         self._usa_form_cache = {}
 
@@ -507,6 +510,23 @@ class FuzzyMatcher(FuzzyMatcherCore):
                 form = "US: " + base + m.group('tail')
         self._usa_form_cache[name] = form
         return form
+
+    def set_lineup_channel_names(self, names, user_ignored_tags=None):
+        """Record every channel name of the lineup being matched.
+
+        A stream whose normalized name equals another of these channels is
+        that channel's stream, so _match_all_streams does not give it to this
+        channel by substring or fuzzy score ("Spectrum SportsNet" is not a
+        stream of "Spectrum SportsNet LA" when the lineup carries both).
+        """
+        norms = set()
+        for name in names or []:
+            if not name:
+                continue
+            nospace = self._get_cached_norm(name, user_ignored_tags)[1]
+            if nospace:
+                norms.add(nospace)
+        self.sibling_channel_norms = frozenset(norms)
 
     def precompute_normalizations(self, names, user_ignored_tags=None):
         """
@@ -993,6 +1013,7 @@ class FuzzyMatcher(FuzzyMatcherCore):
         if normalized_query:
             normalized_query_lower = normalized_query.lower()
             normalized_query_nospace = re.sub(r'[\s&\-]+', '', normalized_query_lower)
+            own_nospace = self._get_cached_norm(lineup_name, user_ignored_tags)[1]
             processed_query = self.process_string_for_matching(normalized_query)
             # A differing space-separated trailing number means a different
             # channel ("DIRECTV 4K Live 1" vs "... Live 2") -- used to skip
@@ -1026,6 +1047,12 @@ class FuzzyMatcher(FuzzyMatcherCore):
 
                 score = 0
                 mtype = None
+                # Named exactly as another lineup channel: only an exact or alias
+                # match, or a fuzzy score of 100 (the same name once accents are
+                # folded, "Color Vision HD" and "Color Visi\u00f3n"), may give it
+                # to this channel.
+                is_sibling = (candidate_nospace in self.sibling_channel_norms
+                              and candidate_nospace != own_nospace)
 
                 # Exact
                 if normalized_query_nospace == candidate_nospace:
@@ -1038,7 +1065,7 @@ class FuzzyMatcher(FuzzyMatcherCore):
                         mtype = "exact"
 
                 # Substring
-                if not mtype:
+                if not mtype and not is_sibling:
                     if normalized_query_lower in candidate_lower or candidate_lower in normalized_query_lower:
                         length_ratio = min(len(normalized_query_lower), len(candidate_lower)) / max(len(normalized_query_lower), len(candidate_lower))
                         if length_ratio >= 0.75:
@@ -1058,7 +1085,9 @@ class FuzzyMatcher(FuzzyMatcherCore):
                         fuzzy_score = int(ratio * 100)
                         shorter_len = min(len(processed_query), len(processed_candidate))
                         fuzzy_threshold = self._length_scaled_threshold(self.match_threshold, shorter_len)
-                        if fuzzy_score >= fuzzy_threshold and self._has_token_overlap(processed_query, processed_candidate, require_majority=True):
+                        if (fuzzy_score >= fuzzy_threshold
+                                and (fuzzy_score == 100 or not is_sibling)
+                                and self._has_token_overlap(processed_query, processed_candidate, require_majority=True)):
                             score = fuzzy_score
                             mtype = f"fuzzy ({fuzzy_score})"
 
