@@ -108,3 +108,16 @@ def test_an_accent_twin_still_shares_its_streams(matcher):
     matcher.set_lineup_channel_names(["Color Visi\u00f3n", "Color Vision HD"])
     got = names(matcher.match_all_streams("Color Visi\u00f3n", ["Color Vision HD"], CHANNEL_ALIASES))
     assert got == ["Color Vision HD"]
+
+
+def test_u_and_yesterday_keeps_the_yesterday_stream(matcher):
+    """UK_Combined carries both "U&Yesterday" (628) and "Yesterday" (632), one
+    channel renamed on 16 July 2024. Alias lookup is case-sensitive, so the
+    "U&YESTERDAY" entry did not reach the mixed-case lineup name, and the
+    same-name rule then left "U&Yesterday" with no stream (measured on the
+    live UK_Combined preview, 2026-12-19). An alias match is not affected by
+    that rule."""
+    matcher.set_lineup_channel_names(["U&Yesterday", "Yesterday", "U&Yesterday +1"])
+    got = names(matcher.match_all_streams("U&Yesterday", ["UK: YESTERDAY"], CHANNEL_ALIASES,
+                                          lineup_country="UK"))
+    assert got == ["UK: YESTERDAY"]
