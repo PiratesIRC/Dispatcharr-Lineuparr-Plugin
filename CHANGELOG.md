@@ -2,6 +2,13 @@
 
 Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
+## 1.26.3531955 (2026-12-19)
+
+### Fixed
+
+- A stream named `WETV` (for example `WETV USA` or `US: WETV`) now matches the channel `WE tv`. The new alias does not make `WE tv` take a stream named `All Reality WeTV`, which is a separate channel (issue #39).
+- A stream named exactly like one channel of the lineup no longer goes to a different channel by a near match. For example, in a lineup with both `Spectrum SportsNet` and `Spectrum SportsNet LA`, the streams `Spectrum SportsNet` and `Spectrum SportsNet USA` now go only to `Spectrum SportsNet` (issue #39). Exact and alias matches are not affected, and names that differ only by accents still share streams.
+
 ## 1.26.3531149 (2026-12-19)
 
 ### Fixed
