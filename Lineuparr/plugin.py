@@ -2034,9 +2034,10 @@ class Plugin:
 
         `owner=None` means "this is a new, independent operation": it always
         gets a fresh token, which can never match what is already in a lock
-        file. A caller that already holds the lock (run_scheduled_full_sync)
-        passes its token down to each step, and a call made with that token
-        refreshes the same lock instead of being refused by it. The token is
+        file. A caller that already holds the lock (_do_manual_full_sync,
+        run_scheduled_full_sync) passes its token down to each step, and a
+        call made with that token refreshes the same lock instead of being
+        refused by it. The token is
         passed explicitly because Dispatcharr runs every manual action through
         one shared Plugin instance per worker, so neither the instance nor the
         thread can tell a nested step from an unrelated action.
@@ -3742,8 +3743,9 @@ class Plugin:
         (_do_sync_channels, the three _do_apply_* steps): without it, this
         step of a scheduled Full Sync could run at the same time as a
         manual action touching the same ChannelGroup rows. lock_owner is
-        set only when a caller that already holds the lock (_do_full_sync)
-        is calling this as one of its own steps; see _acquire_lock.
+        set only when a caller that already holds the lock (_do_full_sync,
+        for a manual or scheduled Full Sync) is calling this as one of its
+        own steps; see _acquire_lock.
         """
         lock = self._acquire_lock(logger, owner=lock_owner)
         if not lock:
@@ -5007,7 +5009,7 @@ class Plugin:
         except Exception:
             eta_msg = ""
 
-        started = self._start_operation(self._do_full_sync, (dict(settings), logger), self._do_full_sync)
+        started = self._start_operation(self._do_manual_full_sync, (dict(settings), logger), self._do_manual_full_sync)
         if started is _BUSY:
             return {"status": "error", "error": "An operation is already running. Please wait for it to finish."}
         if started is not None:
@@ -5018,6 +5020,29 @@ class Plugin:
             "background": True,
         }
 
+    def _do_manual_full_sync(self, settings, logger):
+        """The Full Sync button: hold one operation lock for the whole run.
+
+        Takes the lock once under a fresh token and passes that token to
+        _do_full_sync, so each step extends the same lock instead of taking
+        and releasing its own. Without this, no lock existed between two
+        steps, and a scheduled run or an action on the other worker could
+        start there. run_scheduled_full_sync does the same for its runs.
+        """
+        token = self._acquire_lock(logger)
+        if not token:
+            text = "Another operation is in progress. Try again later."
+            logger.warning(f"{LOG_PREFIX} Full Sync not started: {text}")
+            send_websocket_update('updates', 'update', {
+                "type": "plugin", "plugin": "Lineuparr",
+                "message": f"Full sync not started: {text}"
+            })
+            return action_result("error", text)
+        try:
+            return self._do_full_sync(settings, logger, lock_owner=token)
+        finally:
+            self._release_lock(logger, token)
+
     def _do_full_sync(self, settings, logger, lock_owner=None):
         """Run all five steps and return the result of the whole run.
 
@@ -5027,13 +5052,12 @@ class Plugin:
         remaining steps run and is reported at the end. "warning" means some
         channels failed to sync, or the run was cancelled.
 
-        lock_owner is set only by run_scheduled_full_sync, which already
-        holds the lock for this entire run; passing it down to each step
-        below lets them recognize it and extend the same lock instead of
-        acquiring (and briefly releasing) their own, closing the window a
-        manual action could otherwise run in between steps. The manual
-        Full Sync button leaves this None, unchanged from before: each
-        step still takes and releases its own lock in turn.
+        lock_owner is the token of the lock the caller holds for this entire
+        run (_do_manual_full_sync for the button, run_scheduled_full_sync for
+        a scheduled run); passing it down to each step below lets them
+        recognize it and extend the same lock instead of acquiring (and
+        briefly releasing) their own, so nothing can start between steps.
+        Called with None, each step takes and releases its own lock.
         """
         # Sub-steps each call _trigger_frontend_refresh; suppress those so a
         # Full Sync emits exactly one channel-list refresh, at the end.
