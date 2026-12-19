@@ -134,3 +134,23 @@ def test_mixed_case_uktv_names_reach_their_short_name_stream(matcher, channel, s
     preview, 2026-12-19)."""
     got = names(matcher.match_all_streams(channel, [stream], CHANNEL_ALIASES, lineup_country="UK"))
     assert got == [stream]
+
+
+@pytest.mark.parametrize("channel,stream", [
+    ("U&Gold +1", "UK: GOLD +1 \u25c9"),
+    ("U&Alibi +1", "UK: ALIBI +1 \u25c9"),
+])
+def test_the_uktv_timeshift_channels_reach_their_short_name_stream(matcher, channel, stream):
+    """The provider names these "UK: GOLD +1" and "UK: ALIBI +1" (measured in
+    the live stream table, 2026-12-19); no alias key existed for either."""
+    matcher.set_lineup_channel_names(["U&Gold", "U&Gold +1", "U&Alibi", "U&Alibi +1"])
+    got = names(matcher.match_all_streams(channel, [stream], CHANNEL_ALIASES, lineup_country="UK"))
+    assert got == [stream]
+
+
+@pytest.mark.parametrize("channel", ["U&Gold", "U&Alibi"])
+def test_the_main_uktv_channels_do_not_take_the_timeshift(matcher, channel):
+    matcher.set_lineup_channel_names(["U&Gold", "U&Gold +1", "U&Alibi", "U&Alibi +1"])
+    got = names(matcher.match_all_streams(channel, ["UK: GOLD +1 \u25c9", "UK: ALIBI +1 \u25c9"],
+                                          CHANNEL_ALIASES, lineup_country="UK"))
+    assert got == []

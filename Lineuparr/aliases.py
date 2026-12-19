@@ -283,6 +283,8 @@ CHANNEL_ALIASES = {
     "U&Yesterday": ["U and YESTERDAY", "UK FHD YESTERDAY", "Yesterday"],
     "U&alibi": ["U and alibi HD", "alibi+1", "UK: alibi", "Alibi"],
     "U&Alibi": ["U and alibi HD", "UK: alibi", "Alibi"],
+    "U&Gold +1": ["U&GOLD +1", "U&Gold+1", "Gold +1", "Gold+1"],
+    "U&Alibi +1": ["U&alibi +1", "U&Alibi+1", "Alibi +1", "alibi+1"],
     "U&Drama": ["U and Drama", "U and Drama HD", "U and Drama +1"],
     # Reverse aliases - lineup uses pre-rebrand short name, EPG has U& prefix.
     "Dave": ["U&Dave", "U&Dave HD", "Dave"],
