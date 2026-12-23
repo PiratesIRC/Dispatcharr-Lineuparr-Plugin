@@ -18,21 +18,6 @@ ASYNC_ACTIONS = {
 }
 
 
-class FakeUsage:
-    def __init__(self):
-        self.calls = []
-
-    def report(self, settings=None, logger=None, force=False):
-        self.calls.append((settings, force))
-
-
-@pytest.fixture
-def usage(monkeypatch):
-    fake = FakeUsage()
-    monkeypatch.setattr(plugin_module, "USAGE", fake)
-    return fake
-
-
 @pytest.fixture
 def in_task(monkeypatch):
     monkeypatch.setattr(plugin_module, "_in_celery_task", lambda: True)
@@ -181,7 +166,7 @@ def test_no_progress_is_forwarded_without_a_reporter(monkeypatch, tmp_path):
         _OP_STATE.action = None
 
 
-def test_run_hands_the_task_reporter_to_the_action_and_clears_it(usage):
+def test_run_hands_the_task_reporter_to_the_action_and_clears_it():
     p = Plugin()
     captured = {}
 
@@ -198,7 +183,7 @@ def test_run_hands_the_task_reporter_to_the_action_and_clears_it(usage):
     assert _OP_STATE.reporter is None
 
 
-def test_full_sync_cancelled_before_step_one_returns_a_warning(usage):
+def test_full_sync_cancelled_before_step_one_returns_a_warning():
     p = Plugin()
     p._stop_event.set()
     result = p._do_full_sync({"single_channel_name": ""}, plugin_module.LOGGER)
@@ -207,7 +192,7 @@ def test_full_sync_cancelled_before_step_one_returns_a_warning(usage):
     assert p._suppress_refresh is False
 
 
-def test_the_entry_points_still_return_the_started_banner_outside_a_task(monkeypatch, usage):
+def test_the_entry_points_still_return_the_started_banner_outside_a_task(monkeypatch):
     p = Plugin()
     monkeypatch.setattr(p, "_load_lineup", lambda s, l: {"categories": {}})
     monkeypatch.setattr(p, "_do_sync_channels_bg", lambda s, l: None)
@@ -215,3 +200,11 @@ def test_the_entry_points_still_return_the_started_banner_outside_a_task(monkeyp
     p._thread.join(5)
     assert result["background"] is True
     assert result["status"] == "ok"
+
+
+def test_a_background_thread_runs_its_target():
+    p = Plugin()
+    ran = []
+    assert p._try_start_thread(lambda a, b: ran.append((a, b)), ("s", "l")) is True
+    p._thread.join(5)
+    assert ran == [("s", "l")]

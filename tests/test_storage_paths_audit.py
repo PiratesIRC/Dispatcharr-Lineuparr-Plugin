@@ -2,9 +2,8 @@
 
 plugin.py holds its /data literals only in the PluginConfig class body: the legacy paths that
 storage.bind moves, and the user-facing paths that stay (the shared exports folder and the
-usage directory's legacy root). The other modules name a path only where the design keeps it:
-the vendored usage client and notify client keep their own defaults (the plugin overrides the usage
-directory by passing data_dir), the report writer keeps the legacy default that storage.bind
+shared exports folder). The other modules name a path only where the design keeps it:
+the vendored notify client keeps its own default, the report writer keeps the legacy default that storage.bind
 overwrites, and the report counter keeps the fixed root that Newsflasharr reads. A literal
 anywhere else is a path the data-dir move does not cover.
 """
@@ -24,7 +23,6 @@ ALLOWED = {
     # /data/<source>/report_count.json at that fixed path (notifier/newsflasharr/report_count.py,
     # DATA_ROOT and FILENAME). It must not move with the data directory.
     "report_count.py": {"/data"},
-    "usage_client.py": {"/data/plugin_stats"},
     "notify_client.py": {"/data/newsflasharr"},
 }
 
@@ -35,7 +33,6 @@ CONFIG_LITERALS = {
     "/data/lineuparr_schedule_state.json",
     "/data/lineuparr_schedule_reconcile_hash.json",
     "/data/lineuparr_operation.lock",
-    "/data/plugin_stats",
     "/data/lineuparr_reports",
     "/data/exports",
 }

@@ -222,7 +222,6 @@ def test_run_writes_back_and_maps_warning_to_partial(monkeypatch):
         return {"status": "warning", "message": "some failed"}
 
     monkeypatch.setattr(p, "_validate_settings", fake_validate, raising=False)
-    monkeypatch.setattr(p, "_report_usage", lambda *a, **k: None, raising=False)
     result = p.run("validate_settings", {},
                    {"settings": {"channel_profiles": "", lf.PROFILE_LIST_ID: ["Kids", "Den"]}})
     assert seen["profiles"] == "Kids, Den"

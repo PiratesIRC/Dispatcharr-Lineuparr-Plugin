@@ -31,7 +31,6 @@ _BIND_TABLE = (
     ("SCHEDULE_RECONCILE_HASH_FILE", "file", "lineuparr_schedule_reconcile_hash.json"),
     ("CHANNEL_COUNT_LEDGER_FILE", "tally", "lineuparr_channel_counts.jsonl"),
     ("OPERATION_LOCK_FILE", "nocopy", None),
-    ("USAGE_DATA_DIR", "usage_dir", "usage"),
     ("REPORT_DIR", "dir", None),
 )
 
@@ -48,7 +47,6 @@ SPEC = _ps.Spec(
     table=_BIND_TABLE,
     beside=_BESIDE,
     reports_subdir="lineuparr",
-    usage_subdir="lineuparr",
     tally_offsets="lineuparr_channel_counts.offsets.json",
     tally_lock="lineuparr_channel_counts.lock",
     reports_constant="REPORT_DIR",

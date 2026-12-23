@@ -14,8 +14,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/PiratesIRC/Dispatcharr-Lineuparr-Plugin?include_prereleases&logo=github)](https://github.com/PiratesIRC/Dispatcharr-Lineuparr-Plugin/releases)
 [![Downloads](https://img.shields.io/github/downloads/PiratesIRC/Dispatcharr-Lineuparr-Plugin/total?color=success&label=Downloads&logo=github)](https://github.com/PiratesIRC/Dispatcharr-Lineuparr-Plugin/releases)
-[![Channels Created](https://img.shields.io/endpoint?url=https://plugin-stats.dpas.workers.dev/badge/lineuparr/channels_created)](#anonymous-usage-counts)
-[![Active Installs](https://img.shields.io/endpoint?url=https://plugin-stats.dpas.workers.dev/badge/lineuparr/installs)](#anonymous-usage-counts)
+[![Hub Downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdispatcharr.github.io%2FPlugins%2Fmetadata%2Flineuparr%2Fmanifest.json&query=%24.manifest.download_count&label=Hub%20downloads)](https://github.com/Dispatcharr/Plugins/tree/main/plugins/lineuparr)
 
 ![Top Language](https://img.shields.io/github/languages/top/PiratesIRC/Dispatcharr-Lineuparr-Plugin)
 ![Repo Size](https://img.shields.io/github/repo-size/PiratesIRC/Dispatcharr-Lineuparr-Plugin)
@@ -44,7 +43,7 @@ You pick a real provider lineup, such as Sky TV or DIRECTV Premier, and the plug
 - **Colours its buttons by consequence.** Red can remove a stream or a channel and always asks first, orange writes but removes nothing, blue only reads and reports.
 - **Runs inside Dispatcharr** with direct database access, so no API credentials are needed.
 
-The **Channels Created** badge above is this installation's own running total, recorded by the plugin each time Sync Channels Only or Full Sync finishes. It counts creations performed rather than channels that still exist, so a channel later removed by the unmatched-channel cleanup does not subtract from it and the number never falls. It is a floor: it started when the counter shipped, and earlier runs were not recorded because nothing in the database distinguishes a channel this plugin made from one made by hand.
+The **Channels Created** total is this installation's own running total, kept in the local tally file and recorded by the plugin each time Sync Channels Only or Full Sync finishes. It counts creations performed rather than channels that still exist, so a channel later removed by the unmatched-channel cleanup does not subtract from it and the number never falls. It is a floor: it started when the counter shipped, and earlier runs were not recorded because nothing in the database distinguishes a channel this plugin made from one made by hand.
 
 Over 200 built-in channel aliases, plus your own in JSON. Every setting and action is covered in the [user guide](docs/USER-GUIDE.md).
 
@@ -156,24 +155,9 @@ All product names, channel names, trademarks and registered trademarks mentioned
 
 The software is provided as-is, without warranty of any kind, as set out in the licence. This section describes the design of the software and the author's intent. It is not legal advice. If you need to know whether your own use is lawful, ask someone qualified in your jurisdiction.
 
-## Anonymous usage counts
+## No usage reporting
 
-The Channels Created and Active Installs badges count every install that leaves
-the "Share anonymous usage counts" setting (on by default) ticked and runs at
-least one action or sync. When an action or sync finishes, at most once an hour,
-or ten minutes after the last report when a sync has just created channels, the
-plugin sends this plugin's Channels Created total and a random id for this
-plugin on this install to the plugin author's counter at
-plugin-stats.dpas.workers.dev. The server stores that id with the total and the
-date of the last report. The connection shows the server your public IP address;
-the server uses it only to limit abuse and does not store it in its database,
-though when an install first registers it keeps a salted one-way hash of it (of
-its /64 block for IPv6) for up to three days. Cloudflare, which hosts the
-server, keeps its own request logs. No names, channels, streams, providers or
-settings are sent. The figures are self-reported by installs and capped by the
-server, not verified. Untick the setting to stop sending; this install's figures
-are deleted from the server the next time an action or sync finishes after you
-untick.
+This plugin does not send usage counts or any other telemetry. Earlier versions reported a work total and a random install id by default; that code and its setting were removed.
 
 ## Where Lineuparr keeps its files
 
@@ -184,7 +168,6 @@ Inside the data folder:
 - `lineuparr_state.json`: the saved plugin state.
 - `lineuparr_progress.json`: the progress of the running or last action, read by Show Status.
 - `lineuparr_channel_counts.jsonl`: the Channels Created tally, one line per finished sync. It is append only. Its offsets file and lock are kept beside it in the same folder.
-- `usage/lineuparr/`: the usage reporter's install id and send record.
 
 Beside the data folder, in `/data/plugins/_data/`:
 
@@ -196,7 +179,7 @@ Outside the data folder:
 - `/data/exports/`: the CSV exports. Seven plugins share this folder, and Lineuparr deletes only its own `lineuparr_*.csv` files from it.
 - `/data/lineuparr/report_count.json`: the count of reports built. Newsflasharr reads it at this fixed path, so it stays there.
 
-Delete data on uninstall removes the data folder, with the tally and the install id in it. It does not remove the shared reports folder, `/data/exports` or the lock beside the data folder. Once `migrated.json` shows no failed copy, the old `/data` files can be removed by hand, provided no old file has changed since the time recorded in `migrated.json`, because a process still running the previous version keeps writing them.
+Delete data on uninstall removes the data folder, with the tally in it. It does not remove the shared reports folder, `/data/exports` or the lock beside the data folder. Once `migrated.json` shows no failed copy, the old `/data` files can be removed by hand, provided no old file has changed since the time recorded in `migrated.json`, because a process still running the previous version keeps writing them.
 
 ## License
 

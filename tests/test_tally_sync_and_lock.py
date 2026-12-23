@@ -1,9 +1,8 @@
 """The channel tally is read and written consistently with the old-code worker's tail.
 
-Two fixes, one file. The Channels Created total (USAGE.total_fn) syncs the tally tail from the
-old ledger before it sums, so lines an old-code worker appended count even when this worker
-has not written since. The tally append takes the same tally lock that sync_tally_tail takes, so
-an append never interleaves with a tail sync on another worker. Every path is under tmp_path.
+Two fixes, one file. The tally write syncs the tally tail from the old ledger before it appends,
+so lines an old-code worker appended are kept, in order. The tally append takes the same tally
+lock that sync_tally_tail takes, so an append never interleaves with a tail sync on another worker. Every path is under tmp_path.
 """
 import contextlib
 import os
@@ -38,36 +37,46 @@ def _tally_layout(monkeypatch, tmp_path):
 
 
 # --------------------------------------------------------------------------- #
-# L1: the total includes old-worker lines
+# L1: the tally keeps old-worker lines
 # --------------------------------------------------------------------------- #
-def test_the_total_counts_old_worker_lines_without_a_write_by_this_worker(monkeypatch, tmp_path):
-    """Old code appends after the copy and this worker writes nothing: the total must still see it."""
+def _tally_lines(path):
+    return [line for line in open(path, "rb").read().splitlines() if line]
+
+
+def test_a_tally_write_brings_in_old_worker_lines_first(monkeypatch, tmp_path):
+    """Old code appends after the copy: this worker's next write must bring that line in first."""
     _, legacy, new_tally = _tally_layout(monkeypatch, tmp_path)
     with open(legacy["CHANNEL_COUNT_LEDGER_FILE"], "ab") as fh:
         fh.write(b'{"ts": 2, "channels": 5, "mode": "sync"}\n')
 
-    assert plugin_module.USAGE.total_fn() == 8, "the old-worker line was not counted"
-    assert b'"channels": 5' in open(new_tally, "rb").read(), "the tail was not brought in"
+    assert Plugin.__new__(Plugin)._record_channels_created(4, "sync_channels") is True
+    lines = _tally_lines(new_tally)
+    assert len(lines) == 3, "the old-worker line was not brought in before the append"
+    assert b'"channels": 5' in lines[1]
+    assert b'"channels": 4' in lines[2]
 
 
-def test_the_total_does_not_double_count_on_a_second_read(monkeypatch, tmp_path):
-    _, legacy, _ = _tally_layout(monkeypatch, tmp_path)
+def test_a_tally_tail_is_brought_in_once_not_twice(monkeypatch, tmp_path):
+    _, legacy, new_tally = _tally_layout(monkeypatch, tmp_path)
     with open(legacy["CHANNEL_COUNT_LEDGER_FILE"], "ab") as fh:
         fh.write(b'{"ts": 2, "channels": 5, "mode": "sync"}\n')
 
-    assert plugin_module.USAGE.total_fn() == 8
-    assert plugin_module.USAGE.total_fn() == 8
+    plugin = Plugin.__new__(Plugin)
+    assert plugin._record_channels_created(1, "sync_channels") is True
+    assert plugin._record_channels_created(2, "sync_channels") is True
+    assert len(_tally_lines(new_tally)) == 4
 
 
-def test_the_total_still_sums_when_the_tail_sync_fails(monkeypatch, tmp_path):
-    """The total is a usage figure: a failing sync must not stop it reporting the ledger it has."""
-    _tally_layout(monkeypatch, tmp_path)
+def test_a_failing_tail_sync_still_records_the_run(monkeypatch, tmp_path):
+    """The tally is worth less than the sync: a failing tail sync must not stop the append."""
+    _, _, new_tally = _tally_layout(monkeypatch, tmp_path)
 
     def broken(*args, **kwargs):
         raise OSError("disk gone")
 
     monkeypatch.setattr(storage, "sync_tally_tail", broken)
-    assert plugin_module.USAGE.total_fn() == 3
+    assert Plugin.__new__(Plugin)._record_channels_created(3, "sync_channels") is True
+    assert b'"channels": 3' in _tally_lines(new_tally)[-1]
 
 
 # --------------------------------------------------------------------------- #

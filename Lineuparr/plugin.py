@@ -25,7 +25,6 @@ from .fuzzy_matcher import (FuzzyMatcher, has_upgrade_quality, detect_category_c
 from .aliases import CHANNEL_ALIASES, COUNTRY_ALIASES
 from .progress_status import save_progress_atomic, load_progress, build_status_message, format_local_timestamp
 from . import lineuparr_fields, notify_bridge, report_count, reports
-from .usage_client import UsageReporter, jsonl_sum, load_plugin_settings, with_usage_field
 
 try:
     from . import storage
@@ -247,8 +246,6 @@ class PluginConfig:
     # How long after Beat sends a scheduled run before the status treats it as
     # lost. A run that arrives records itself as soon as it starts.
     SCHEDULE_ARRIVAL_GRACE_SECONDS = 300
-    # The usage reporter's directory: install id, send record and lock.
-    USAGE_DATA_DIR = "/data/plugin_stats"
     # Newsflasharr attaches these reports, so they live in the shared folder it
     # reads. storage.bind sets the value; the reports module reads it at call time.
     REPORT_DIR = "/data/lineuparr_reports"
@@ -448,47 +445,10 @@ class SmartRateLimiter:
 
 
 # Bind the state paths to the plugin data directory, once per import, before anything reads
-# them (the usage reporter below and the Plugin class). Legacy mode leaves them as written.
+# them (the Plugin class). Legacy mode leaves them as written.
 storage.bind(PluginConfig, __file__, LOGGER)
 # The report writer names the shared reports folder, so it must hold the value bind resolved.
 reports.REPORT_DIR = PluginConfig.REPORT_DIR
-
-# Reports the Channels Created total and a random install id to the plugin-stats
-# Worker, so the README badges count every install (see docs/USER-GUIDE.md,
-# "Anonymous usage counts"). The total is read from the same append-only ledger the
-# tally test pins. report() returns at once and never raises; the network work runs
-# on a background thread.
-def _channels_created_total():
-    """The Channels Created total. Old-code lines are brought in first, so they count too."""
-    try:
-        storage.sync_tally_tail(PluginConfig.STORAGE_LAYOUT, PluginConfig.CHANNEL_COUNT_LEDGER_FILE, LOGGER)
-    except Exception as exc:
-        LOGGER.debug(f"{LOG_PREFIX} could not sync the old tally before the total: {exc}")
-    return jsonl_sum(PluginConfig.CHANNEL_COUNT_LEDGER_FILE + "*", key="channels")
-
-
-USAGE = UsageReporter(
-    plugin="lineuparr",
-    counter="channels_created",
-    label="Channels Created",
-    total_fn=_channels_created_total,
-    settings_fn=lambda: load_plugin_settings("lineuparr"),
-    data_dir=PluginConfig.USAGE_DATA_DIR,
-)
-
-
-def _block_usage_if_install_id_blocked(usage, migration):
-    """Silence the usage reporter when the old install id could not be carried over.
-
-    A fresh id minted here would count this install twice, and the settings argument cannot
-    prevent that, so this process reports nothing. Returns the reporter for convenience.
-    """
-    if migration is not None and migration.install_id_blocked:
-        usage.report = lambda *args, **kwargs: None
-    return usage
-
-
-_block_usage_if_install_id_blocked(USAGE, PluginConfig.STORAGE_MIGRATION)
 
 
 class Plugin:
@@ -519,13 +479,7 @@ class Plugin:
                 return False
             self._stop_event.clear()
 
-            def _run_then_report(*call_args):
-                try:
-                    target(*call_args)
-                finally:
-                    self._report_usage(None, LOGGER)
-
-            self._thread = threading.Thread(target=_run_then_report, args=args, daemon=True)
+            self._thread = threading.Thread(target=target, args=args, daemon=True)
             self._thread.start()
             return True
 
@@ -648,7 +602,7 @@ class Plugin:
         profile_names.sort(key=str.lower)
         profiles_hint = ", ".join(profile_names) if profile_names else "(none discovered)"
 
-        return with_usage_field([
+        return [
             # --- Section: Lineup & Sources ---
             {
                 "id": "_sec_sources",
@@ -928,7 +882,7 @@ class Plugin:
                 "id": "_sec_advanced",
                 "type": "info",
                 "label": "Advanced",
-                "help_text": "How fast a run is allowed to write to the database, how long its CSV exports are kept, and whether this install shares its anonymous usage counts. Most setups can leave these alone. Rate Limiting pauses between database writes rather than between network calls, so it helps when a large sync makes the rest of Dispatcharr sluggish and does nothing for a slow provider. The export cleanup only ever deletes this plugin's own lineuparr_*.csv files, because /data/exports is shared with several other plugins. The usage counts setting is explained under Anonymous usage counts in the user guide.",
+                "help_text": "How fast a run is allowed to write to the database and how long its CSV exports are kept. Most setups can leave these alone. Rate Limiting pauses between database writes rather than between network calls, so it helps when a large sync makes the rest of Dispatcharr sluggish and does nothing for a slow provider. The export cleanup only ever deletes this plugin's own lineuparr_*.csv files, because /data/exports is shared with several other plugins.",
             },
             {
                 "id": "rate_limiting",
@@ -955,7 +909,7 @@ class Plugin:
                 "step": 1,
                 "help_text": "Housekeeping for the CSV files this plugin writes to /data/exports/. After each export, its own exports older than this many days are deleted. 0 keeps every file, which is the default, so nothing is removed unless you ask for it. The file just written is never deleted, and at least one file always survives. Only files named lineuparr_*.csv are touched, because that directory is shared with other plugins. A whole number of days is required; anything else keeps every file and says so in the container log. Note that an HTML report which had to drop rows names its full CSV by filename, so setting this shorter than the age of the reports people still open leaves those reports pointing at a deleted file. Clear CSV Exports still clears everything and ignores this setting.",
             },
-        ], USAGE)
+        ]
 
     def get_fields(self, context=None):
         """The settings form for Dispatcharr 0.34 and later, in collapsible sections.
@@ -1000,13 +954,6 @@ class Plugin:
         except Exception as exc:
             LOGGER.warning(f"{LOG_PREFIX} Could not read EPG sources for the settings list: {exc}")
             return []
-
-    def _report_usage(self, settings, logger, force=False):
-        """Hand the usage total to the reporter; never lets anything escape."""
-        try:
-            USAGE.report(settings, logger, force=force)
-        except Exception:
-            pass
 
     def run(self, action, params, context):
         logger = context.get("logger", LOGGER)
@@ -1082,9 +1029,6 @@ class Plugin:
                     "type": "plugin", "plugin": "Lineuparr",
                     "message": f"{emoji} {notify_msg}"
                 })
-
-            if not is_bg:
-                self._report_usage(settings, logger)
 
             return lineuparr_fields.status_for_dispatcharr(result)
 
@@ -2618,17 +2562,17 @@ class Plugin:
 
         IT NEVER RAISES. A tally is worth strictly less than the sync that
         produced it, so a tally that cannot be written is logged and the run
-        carries on reporting whatever it was already reporting.
+        carries on.
 
         A count of zero IS written: a run that created nothing is a fact about
         the run, and dropping it would make the tally silently sparse.
 
         The count is creations performed, not channels that still exist. The
         unmatched-channel cleanup deleting one later does not subtract, so the
-        published total cannot go down. That was an explicit operator decision.
+        total cannot go down. That was an explicit operator decision.
 
         Only integers and a short mode string are recorded. No channel name, no
-        group name, no lineup filename. The summed total is published publicly.
+        group name, no lineup filename. The tally stays on this machine.
         """
         log = logger or LOGGER
         # bool before int: bool subclasses int in Python, so True would
@@ -2654,7 +2598,6 @@ class Plugin:
                 with open(PluginConfig.CHANNEL_COUNT_LEDGER_FILE, "a",
                           encoding="utf-8") as handle:
                     handle.write(line + "\n")
-            self._report_usage(None, log, force=count > 0)
             return True
         except Exception as exc:
             log.warning(f"{LOG_PREFIX} Could not record the channel tally: {exc}")
@@ -5299,7 +5242,6 @@ class Plugin:
             self._save_schedule_state({"ran_at": ran_at, "status": status, "message": message}, logger)
         finally:
             self._release_lock(logger, lock_owner)
-        self._report_usage(settings, logger)
         return result
 
 

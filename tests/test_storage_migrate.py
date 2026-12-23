@@ -1,8 +1,7 @@
 """The carry-over copies old state into the data directory once and never destroys anything.
 
 Proven here: a new file wins over an old one, an old file is never deleted, renamed or edited,
-the channel tally and the usage install id arrive byte-identical, a failed install id copy blocks
-the usage reports of that process, the operation lock is never copied, the old reports reach the
+the channel tally arrives byte-identical, the operation lock is never copied, the old reports reach the
 shared folder, and the tally tail appends each old-code line exactly once. Every path is under
 tmp_path.
 """
@@ -66,45 +65,19 @@ def test_an_old_file_is_copied_and_never_deleted_or_edited(monkeypatch, tmp_path
     assert result.failed == []
 
 
-def test_the_channel_tally_and_install_id_arrive_byte_identical(monkeypatch, tmp_path):
+def test_the_channel_tally_arrives_byte_identical(monkeypatch, tmp_path):
     cfg, layout, legacy = build(monkeypatch, tmp_path)
     tally = b'{"ts": 1, "channels": 3, "mode": "sync"}\n'
     write(legacy["CHANNEL_COUNT_LEDGER_FILE"], tally)
-    install = b"0123456789abcdef0123456789abcdef"
-    write(os.path.join(legacy["USAGE_DATA_DIR"], "lineuparr", "install_id"), install)
 
-    result = storage.migrate(layout, items(cfg, layout), Log(), version="t")
+    storage.migrate(layout, items(cfg, layout), Log(), version="t")
 
     new_tally = os.path.join(layout.data_dir, "lineuparr_channel_counts.jsonl")
     assert open(new_tally, "rb").read() == tally
-    new_install = os.path.join(layout.data_dir, "usage", "lineuparr", "install_id")
-    assert open(new_install, "rb").read() == install
-    assert open(os.path.join(legacy["USAGE_DATA_DIR"], "lineuparr", "install_id"), "rb").read() == install
-    assert not result.install_id_blocked
     # The offset is recorded, so the tail sync starts after the copied bytes.
     offsets = storage._ps._load_offsets(
         os.path.join(layout.data_dir, "lineuparr_channel_counts.offsets.json"))
     assert offsets == {legacy["CHANNEL_COUNT_LEDGER_FILE"]: len(tally)}
-
-
-def test_a_failed_install_id_copy_blocks_the_usage_reports(monkeypatch, tmp_path):
-    cfg, layout, legacy = build(monkeypatch, tmp_path)
-    install = b"0123456789abcdef0123456789abcdef"
-    old_install = os.path.join(legacy["USAGE_DATA_DIR"], "lineuparr", "install_id")
-    write(old_install, install)
-    real = storage._ps._read_bytes
-
-    def flaky(path):
-        if path == old_install:
-            raise OSError("unreadable")
-        return real(path)
-
-    monkeypatch.setattr(storage._ps, "_read_bytes", flaky)
-    result = storage.migrate(layout, items(cfg, layout), Log(), version="t")
-
-    assert result.install_id_blocked is True
-    assert "install_id" in result.failed
-    assert not os.path.exists(os.path.join(layout.data_dir, "usage", "lineuparr", "install_id"))
 
 
 def test_the_operation_lock_is_never_copied(monkeypatch, tmp_path):

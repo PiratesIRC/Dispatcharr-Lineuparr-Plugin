@@ -124,7 +124,6 @@ def test_the_lock_is_held_between_steps(plugin, logger, lock_path, monkeypatch):
 
 def test_a_scheduled_run_during_a_manual_run_is_skipped(plugin, logger, lock_path, monkeypatch, tmp_path):
     monkeypatch.setattr(PluginConfig, "SCHEDULE_STATE_FILE", str(tmp_path / "sched.json"))
-    monkeypatch.setattr(plugin, "_report_usage", lambda *a, **k: None)
     scheduled = []
     calls = []
     _fake_steps(plugin, logger, monkeypatch, calls)
