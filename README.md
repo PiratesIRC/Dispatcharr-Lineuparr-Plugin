@@ -74,6 +74,7 @@ Over 200 built-in channel aliases, plus your own in JSON. Every setting and acti
 | `CH_Init7-TV7_lineup.json` | Init7 TV7, plus free Swiss HLS channels | CH | ~267 |
 | `NL_ODIDO_lineup.json` | ODIDO | NL | ~155 |
 | `NL_KPN_lineup.json` | KPN Interactive TV, television and radio | NL | ~290 |
+| `NL_ZIGGO_lineup.json` | Ziggo Digital TV, television and radio | NL | ~269 |
 | `QA_beIN-MENA_lineup.json` | beIN MENA (Middle East and North Africa) | QA | ~168 |
 | `TZ_Azam-TV_lineup.json` | Azam TV | TZ | ~146 |
 | `TZ_DStv-Premium_lineup.json` | DStv Premium | TZ | ~192 |
