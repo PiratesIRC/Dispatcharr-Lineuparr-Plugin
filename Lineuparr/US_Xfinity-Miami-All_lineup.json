@@ -1,0 +1,1465 @@
+{
+  "package": "Xfinity Miami - All",
+  "date": "2026-12-17",
+  "description": "Comcast Xfinity Miami channel lineup, 329 channels.",
+  "source": "Channel list contributed in issue #42, taken from the Xfinity channel guide for Miami.",
+  "notes": "Comcast lists ten channels twice in one category; only the lower number is kept. Local stations are named by callsign, with the guide name as an alias.",
+  "categories": {
+    "Kids": [
+      {
+        "name": "Nickelodeon",
+        "number": 50
+      },
+      {
+        "name": "Disney Channel",
+        "number": 51
+      },
+      {
+        "name": "Cartoon Network",
+        "number": 52
+      },
+      {
+        "name": "Cartoon Network East",
+        "number": 124
+      },
+      {
+        "name": "Boomerang",
+        "number": 128
+      },
+      {
+        "name": "Nicktoons",
+        "number": 129
+      },
+      {
+        "name": "Nick Jr.",
+        "number": 131
+      },
+      {
+        "name": "TeenNick",
+        "number": 133
+      },
+      {
+        "name": "Disney XD",
+        "number": 135
+      },
+      {
+        "name": "Disney Junior",
+        "number": 136
+      },
+      {
+        "name": "BabyFirst TV",
+        "number": 246
+      },
+      {
+        "name": "Cartoon Network HD",
+        "number": 381
+      },
+      {
+        "name": "Nickelodeon HD",
+        "number": 382
+      },
+      {
+        "name": "Disney Channel HD",
+        "number": 384
+      },
+      {
+        "name": "Disney XD HD",
+        "number": 385
+      },
+      {
+        "name": "BabyFirst",
+        "number": 645
+      }
+    ],
+    "News": [
+      {
+        "name": "PBS",
+        "number": 2
+      },
+      {
+        "name": "C-SPAN",
+        "number": 14
+      },
+      {
+        "name": "The Weather Channel",
+        "number": 27
+      },
+      {
+        "name": "CNN",
+        "number": 28
+      },
+      {
+        "name": "HLN",
+        "number": 29
+      },
+      {
+        "name": "CNBC",
+        "number": 31
+      },
+      {
+        "name": "Bloomberg Television",
+        "number": 102
+      },
+      {
+        "name": "CSPAN2",
+        "number": 104
+      },
+      {
+        "name": "CSPAN3",
+        "number": 105
+      },
+      {
+        "name": "FOX Business",
+        "number": 106
+      },
+      {
+        "name": "NewsNation",
+        "number": 125
+      },
+      {
+        "name": "The Weather Channel HD",
+        "number": 380
+      },
+      {
+        "name": "HLN HD",
+        "number": 397
+      },
+      {
+        "name": "MS NOW HD",
+        "number": 399
+      },
+      {
+        "name": "Bloomberg HD",
+        "number": 400
+      },
+      {
+        "name": "CNN HD",
+        "number": 423
+      },
+      {
+        "name": "Fox News Channel HD",
+        "number": 428
+      },
+      {
+        "name": "Fox Business HD",
+        "number": 469
+      },
+      {
+        "name": "CNBC HD",
+        "number": 470
+      },
+      {
+        "name": "CNBC World",
+        "number": 1120
+      }
+    ],
+    "Local": [
+      {
+        "name": "WBFS",
+        "number": 3,
+        "aliases": [
+          "CW - WBFS",
+          "WBFS-TV",
+          "CW WBFS",
+          "3 WBFS"
+        ]
+      },
+      {
+        "name": "WFOR",
+        "number": 4,
+        "aliases": [
+          "CBS - WFOR",
+          "WFOR-TV",
+          "CBS WFOR",
+          "4 WFOR"
+        ]
+      },
+      {
+        "name": "WTVJ",
+        "number": 6,
+        "aliases": [
+          "NBC - WTVJ",
+          "WTVJ-TV",
+          "NBC WTVJ",
+          "6 WTVJ"
+        ]
+      },
+      {
+        "name": "WSVN",
+        "number": 7,
+        "aliases": [
+          "FOX - WSVN",
+          "WSVN-TV",
+          "FOX WSVN",
+          "7 WSVN"
+        ]
+      },
+      {
+        "name": "WPLG",
+        "number": 10,
+        "aliases": [
+          "ABC - WPLG",
+          "WPLG-TV",
+          "ABC WPLG",
+          "10 WPLG"
+        ]
+      },
+      {
+        "name": "WSFL",
+        "number": 11,
+        "aliases": [
+          "CW - WSFL",
+          "WSFL-TV",
+          "CW WSFL",
+          "11 WSFL"
+        ]
+      },
+      {
+        "name": "WLRN",
+        "number": 17,
+        "aliases": [
+          "PBS - WLRN",
+          "WLRN-TV",
+          "PBS WLRN",
+          "17 WLRN"
+        ]
+      },
+      {
+        "name": "WSVN-D2",
+        "number": 18,
+        "aliases": [
+          "ABC - WSVN-D2",
+          "WSVN-D2-TV",
+          "ABC WSVN-D2",
+          "18 WSVN-D2",
+          "ABC Miami",
+          "ABC Miami WSVN",
+          "ABC WSVN-D2 Miami",
+          "ABC WSVN-DT2 Miami",
+          "ABC 7.2 WSVN Miami",
+          "ABC 7.2 Miami",
+          "WSVN-DT2"
+        ]
+      },
+      {
+        "name": "WPLG HD",
+        "number": 431,
+        "aliases": [
+          "ABC - WPLG HD",
+          "WPLG-TV HD",
+          "ABC WPLG HD",
+          "431 WPLG",
+          "WPLG"
+        ]
+      },
+      {
+        "name": "WTVJ HD",
+        "number": 432,
+        "aliases": [
+          "NBC - WTVJ HD",
+          "WTVJ-TV HD",
+          "NBC WTVJ HD",
+          "432 WTVJ",
+          "WTVJ"
+        ]
+      },
+      {
+        "name": "WFOR HD",
+        "number": 433,
+        "aliases": [
+          "CBS - WFOR HD",
+          "WFOR-TV HD",
+          "CBS WFOR HD",
+          "433 WFOR",
+          "WFOR"
+        ]
+      },
+      {
+        "name": "WSVN HD",
+        "number": 434,
+        "aliases": [
+          "FOX - WSVN HD",
+          "WSVN-TV HD",
+          "FOX WSVN HD",
+          "434 WSVN",
+          "WSVN"
+        ]
+      },
+      {
+        "name": "WSFL HD",
+        "number": 435,
+        "aliases": [
+          "CW - WSFL HD",
+          "WSFL-TV HD",
+          "CW WSFL HD",
+          "435 WSFL",
+          "WSFL"
+        ]
+      },
+      {
+        "name": "WBFS HD",
+        "number": 436,
+        "aliases": [
+          "CW - WBFS HD",
+          "WBFS-TV HD",
+          "CW WBFS HD",
+          "436 WBFS",
+          "WBFS"
+        ]
+      },
+      {
+        "name": "WSVN-D2 HD",
+        "number": 446,
+        "aliases": [
+          "ABC - WSVN-D2 HD",
+          "WSVN-D2-TV HD",
+          "ABC WSVN-D2 HD",
+          "446 WSVN-D2",
+          "WSVN-D2",
+          "ABC Miami HD",
+          "ABC Miami WSVN HD",
+          "ABC WSVN-D2 Miami HD",
+          "ABC WSVN-DT2 Miami HD",
+          "ABC 7.2 WSVN Miami HD",
+          "ABC 7.2 Miami HD",
+          "WSVN-DT2 HD"
+        ]
+      },
+      {
+        "name": "WLRN HD",
+        "number": 487,
+        "aliases": [
+          "PBS - WLRN HD",
+          "WLRN-TV HD",
+          "PBS WLRN HD",
+          "487 WLRN",
+          "WLRN"
+        ]
+      }
+    ],
+    "Sports": [
+      {
+        "name": "ESPN",
+        "number": 34
+      },
+      {
+        "name": "Golf Channel",
+        "number": 36
+      },
+      {
+        "name": "MLB Network",
+        "number": 279
+      },
+      {
+        "name": "NFL RedZone HD",
+        "number": 390
+      },
+      {
+        "name": "CBS Sports Network HD",
+        "number": 393
+      },
+      {
+        "name": "Tennis Channel HD",
+        "number": 394
+      },
+      {
+        "name": "ESPNU HD",
+        "number": 396
+      },
+      {
+        "name": "ESPN HD",
+        "number": 403
+      },
+      {
+        "name": "ESPN 2 HD",
+        "number": 404
+      },
+      {
+        "name": "Golf Channel HD",
+        "number": 405
+      },
+      {
+        "name": "NFL Network HD",
+        "number": 406
+      },
+      {
+        "name": "ESPNEWS HD",
+        "number": 449
+      },
+      {
+        "name": "FS1 HD",
+        "number": 450
+      },
+      {
+        "name": "FS2 HD",
+        "number": 460
+      },
+      {
+        "name": "NHL Network HD",
+        "number": 477
+      },
+      {
+        "name": "NBA TV HD",
+        "number": 478
+      },
+      {
+        "name": "MLB Network HD",
+        "number": 479
+      },
+      {
+        "name": "SEC Network HD",
+        "number": 486
+      },
+      {
+        "name": "ESPN Deportes HD",
+        "number": 594
+      },
+      {
+        "name": "FanDuel TV",
+        "number": 720
+      },
+      {
+        "name": "ESPNEWS",
+        "number": 722
+      },
+      {
+        "name": "Outdoor Channel",
+        "number": 731
+      },
+      {
+        "name": "FS1",
+        "number": 732
+      },
+      {
+        "name": "CBS Sports Network",
+        "number": 733
+      },
+      {
+        "name": "NBA TV",
+        "number": 734
+      },
+      {
+        "name": "ESPNU",
+        "number": 735
+      },
+      {
+        "name": "NFL Network",
+        "number": 736
+      },
+      {
+        "name": "Tennis Channel",
+        "number": 737
+      },
+      {
+        "name": "Sportsman Channel",
+        "number": 738
+      },
+      {
+        "name": "NHL Network",
+        "number": 739
+      },
+      {
+        "name": "FS2",
+        "number": 740
+      },
+      {
+        "name": "Big Ten Network",
+        "number": 742
+      },
+      {
+        "name": "NFL RedZone",
+        "number": 743
+      },
+      {
+        "name": "ACC Network",
+        "number": 747
+      },
+      {
+        "name": "SEC Network",
+        "number": 748
+      },
+      {
+        "name": "World Fishing Network",
+        "number": 750
+      },
+      {
+        "name": "beIN Sports",
+        "number": 752
+      }
+    ],
+    "Lifestyle": [
+      {
+        "name": "Animal Planet",
+        "number": 54
+      },
+      {
+        "name": "Discovery Channel",
+        "number": 55
+      },
+      {
+        "name": "TLC",
+        "number": 56
+      },
+      {
+        "name": "Travel Channel",
+        "number": 57
+      },
+      {
+        "name": "Oxygen True Crime",
+        "number": 59
+      },
+      {
+        "name": "Food Network",
+        "number": 60
+      },
+      {
+        "name": "HGTV",
+        "number": 61
+      },
+      {
+        "name": "Lifetime",
+        "number": 62
+      },
+      {
+        "name": "History",
+        "number": 65
+      },
+      {
+        "name": "Bravo",
+        "number": 66
+      },
+      {
+        "name": "Oprah Winfrey Network",
+        "number": 103
+      },
+      {
+        "name": "Smithsonian Channel",
+        "number": 107
+      },
+      {
+        "name": "National Geographic Wild",
+        "number": 108
+      },
+      {
+        "name": "National Geographic USA",
+        "number": 109
+      },
+      {
+        "name": "Science",
+        "number": 110
+      },
+      {
+        "name": "Investigation Discovery",
+        "number": 111
+      },
+      {
+        "name": "American Heroes Channel",
+        "number": 112
+      },
+      {
+        "name": "Destination America",
+        "number": 113
+      },
+      {
+        "name": "FYI",
+        "number": 115
+      },
+      {
+        "name": "Magnolia Network",
+        "number": 121
+      },
+      {
+        "name": "Cooking Channel",
+        "number": 122
+      },
+      {
+        "name": "Hallmark Channel",
+        "number": 137
+      },
+      {
+        "name": "RFD-TV",
+        "number": 148
+      },
+      {
+        "name": "Discovery Life",
+        "number": 182
+      },
+      {
+        "name": "Ovation",
+        "number": 255
+      },
+      {
+        "name": "The Africa Channel",
+        "number": 263
+      },
+      {
+        "name": "Oprah Winfrey Network HD",
+        "number": 277
+      },
+      {
+        "name": "Discovery Turbo HD",
+        "number": 412
+      },
+      {
+        "name": "Food Network HD",
+        "number": 414
+      },
+      {
+        "name": "HGTV HD",
+        "number": 415
+      },
+      {
+        "name": "Discovery Channel HD",
+        "number": 424
+      },
+      {
+        "name": "Bravo HD",
+        "number": 430
+      },
+      {
+        "name": "Science Channel HD",
+        "number": 448
+      },
+      {
+        "name": "Travel Channel HD",
+        "number": 458
+      },
+      {
+        "name": "Lifetime HD",
+        "number": 459
+      },
+      {
+        "name": "FYI HD",
+        "number": 464
+      },
+      {
+        "name": "Destination America HD",
+        "number": 466
+      },
+      {
+        "name": "Lifetime Real Women",
+        "number": 1454
+      }
+    ],
+    "Entertainment": [
+      {
+        "name": "USA Network",
+        "number": 26
+      },
+      {
+        "name": "MS NOW",
+        "number": 30
+      },
+      {
+        "name": "Fox News Channel",
+        "number": 32
+      },
+      {
+        "name": "truTV",
+        "number": 33
+      },
+      {
+        "name": "ESPN2",
+        "number": 35
+      },
+      {
+        "name": "FX",
+        "number": 41
+      },
+      {
+        "name": "TNT",
+        "number": 42
+      },
+      {
+        "name": "TBS",
+        "number": 43
+      },
+      {
+        "name": "Paramount Network",
+        "number": 44
+      },
+      {
+        "name": "TV Land",
+        "number": 48
+      },
+      {
+        "name": "Freeform",
+        "number": 53
+      },
+      {
+        "name": "E! Entertainment Television",
+        "number": 58
+      },
+      {
+        "name": "A&E",
+        "number": 64
+      },
+      {
+        "name": "Comedy Central",
+        "number": 67
+      },
+      {
+        "name": "SYFY",
+        "number": 68
+      },
+      {
+        "name": "MTV",
+        "number": 70
+      },
+      {
+        "name": "VH1",
+        "number": 71
+      },
+      {
+        "name": "BET",
+        "number": 72
+      },
+      {
+        "name": "BBC America",
+        "number": 114
+      },
+      {
+        "name": "VICE",
+        "number": 116
+      },
+      {
+        "name": "WE tv",
+        "number": 117
+      },
+      {
+        "name": "LMN",
+        "number": 119
+      },
+      {
+        "name": "Discovery Family",
+        "number": 130
+      },
+      {
+        "name": "MTV2",
+        "number": 140
+      },
+      {
+        "name": "FUSE",
+        "number": 141
+      },
+      {
+        "name": "BET Jams",
+        "number": 142
+      },
+      {
+        "name": "MTV Classic",
+        "number": 143
+      },
+      {
+        "name": "BET Soul",
+        "number": 144
+      },
+      {
+        "name": "CMT Music",
+        "number": 145
+      },
+      {
+        "name": "CMT",
+        "number": 146
+      },
+      {
+        "name": "Great American Family",
+        "number": 147
+      },
+      {
+        "name": "LOGO",
+        "number": 163
+      },
+      {
+        "name": "BBC World News",
+        "number": 171
+      },
+      {
+        "name": "TV One",
+        "number": 173
+      },
+      {
+        "name": "BET Her",
+        "number": 174
+      },
+      {
+        "name": "Pop",
+        "number": 177
+      },
+      {
+        "name": "Game Show Network",
+        "number": 179
+      },
+      {
+        "name": "UPtv",
+        "number": 189
+      },
+      {
+        "name": "FXM",
+        "number": 259
+      },
+      {
+        "name": "The Cowboy Channel",
+        "number": 261
+      },
+      {
+        "name": "Cleo TV",
+        "number": 266
+      },
+      {
+        "name": "BBC America HD",
+        "number": 377
+      },
+      {
+        "name": "Freeform HD",
+        "number": 383
+      },
+      {
+        "name": "UPtv HD",
+        "number": 386
+      },
+      {
+        "name": "Investigation Discovery HD",
+        "number": 387
+      },
+      {
+        "name": "Vice HD",
+        "number": 388
+      },
+      {
+        "name": "Hallmark Channel HD",
+        "number": 389
+      },
+      {
+        "name": "FXX HD",
+        "number": 392
+      },
+      {
+        "name": "truTV HD",
+        "number": 398
+      },
+      {
+        "name": "TNT HD",
+        "number": 407
+      },
+      {
+        "name": "National Geographic Wild HD",
+        "number": 408
+      },
+      {
+        "name": "A&E HD",
+        "number": 410
+      },
+      {
+        "name": "MTVLIVE",
+        "number": 411
+      },
+      {
+        "name": "National Geographic",
+        "number": 413
+      },
+      {
+        "name": "USA Network HD",
+        "number": 420
+      },
+      {
+        "name": "TBS HD",
+        "number": 421
+      },
+      {
+        "name": "HIstory HD",
+        "number": 422
+      },
+      {
+        "name": "TLC HD",
+        "number": 425
+      },
+      {
+        "name": "Animal Planet HD",
+        "number": 426
+      },
+      {
+        "name": "SYFY HD",
+        "number": 427
+      },
+      {
+        "name": "FX HD",
+        "number": 451
+      },
+      {
+        "name": "Paramount Network HD",
+        "number": 452
+      },
+      {
+        "name": "Comedy Central HD",
+        "number": 453
+      },
+      {
+        "name": "WE tv HD",
+        "number": 455
+      },
+      {
+        "name": "E! Entertainment Television HD",
+        "number": 457
+      },
+      {
+        "name": "TV One HD",
+        "number": 463
+      },
+      {
+        "name": "LMN HD",
+        "number": 465
+      },
+      {
+        "name": "MTV HD",
+        "number": 473
+      },
+      {
+        "name": "VH1 HD",
+        "number": 474
+      },
+      {
+        "name": "BET HD",
+        "number": 475
+      },
+      {
+        "name": "CMT HD",
+        "number": 476
+      },
+      {
+        "name": "Crime & Investigation",
+        "number": 717
+      },
+      {
+        "name": "Military History Channel",
+        "number": 718
+      },
+      {
+        "name": "FXX",
+        "number": 728
+      },
+      {
+        "name": "Family Entertainment Television",
+        "number": 1089
+      },
+      {
+        "name": "INSP",
+        "number": 1431
+      },
+      {
+        "name": "RECIPE",
+        "number": 1483
+      },
+      {
+        "name": "AspireTV",
+        "number": 1627
+      },
+      {
+        "name": "Revolt HD",
+        "number": 1637
+      }
+    ],
+    "Spanish": [
+      {
+        "name": "Univision - WLTV",
+        "number": 9
+      },
+      {
+        "name": "Telemundo -WSCV",
+        "number": 13
+      },
+      {
+        "name": "Unimás - WAMI",
+        "number": 23
+      },
+      {
+        "name": "Fox Deportes",
+        "number": 40
+      },
+      {
+        "name": "Galavision Cable Network",
+        "number": 74
+      },
+      {
+        "name": "HBO Latino",
+        "number": 312
+      },
+      {
+        "name": "Galavision Cable Network HD",
+        "number": 378
+      },
+      {
+        "name": "Telemundo - WSCV HD",
+        "number": 441
+      },
+      {
+        "name": "Univision - WLTV HD",
+        "number": 442
+      },
+      {
+        "name": "Unimás - WAMI HD",
+        "number": 443
+      },
+      {
+        "name": "TUDN",
+        "number": 462
+      },
+      {
+        "name": "HBO Latino HD",
+        "number": 485
+      },
+      {
+        "name": "UNIVERSO HD",
+        "number": 592
+      },
+      {
+        "name": "Fox Deportes HD",
+        "number": 593
+      },
+      {
+        "name": "CNN en Español",
+        "number": 608
+      },
+      {
+        "name": "Canal Sur",
+        "number": 609
+      },
+      {
+        "name": "Sony Cine",
+        "number": 611
+      },
+      {
+        "name": "Discovery Channel en Español",
+        "number": 613
+      },
+      {
+        "name": "History Channel En Español",
+        "number": 615
+      },
+      {
+        "name": "Mexicanal",
+        "number": 619
+      },
+      {
+        "name": "ESPN Deportes",
+        "number": 623
+      },
+      {
+        "name": "Canal RCN TELENOVELAS",
+        "number": 629
+      },
+      {
+        "name": "Discovery Familia En Español",
+        "number": 631
+      },
+      {
+        "name": "TYC Sports International",
+        "number": 633
+      },
+      {
+        "name": "EWTN Español",
+        "number": 634
+      },
+      {
+        "name": "BabyTV Español",
+        "number": 635
+      },
+      {
+        "name": "El Sembrador",
+        "number": 638
+      },
+      {
+        "name": "Video Rola",
+        "number": 640
+      },
+      {
+        "name": "Once",
+        "number": 641
+      },
+      {
+        "name": "Multimedios USA",
+        "number": 642
+      },
+      {
+        "name": "Teleformula",
+        "number": 643
+      },
+      {
+        "name": "WAPA America",
+        "number": 648
+      },
+      {
+        "name": "Televisión Dominicana",
+        "number": 649
+      },
+      {
+        "name": "Kanal D Drama",
+        "number": 651
+      },
+      {
+        "name": "CARACOL INTERNATIONAL",
+        "number": 652
+      },
+      {
+        "name": "NUESTRAVISION",
+        "number": 653
+      },
+      {
+        "name": "TVV Venezuela",
+        "number": 654
+      },
+      {
+        "name": "TVE",
+        "number": 655
+      },
+      {
+        "name": "Antena 3 Internacional",
+        "number": 656
+      },
+      {
+        "name": "Telefe Internacional",
+        "number": 657
+      },
+      {
+        "name": "TV Chile",
+        "number": 658
+      },
+      {
+        "name": "Ecuavisa",
+        "number": 659
+      },
+      {
+        "name": "Sur Peru",
+        "number": 660
+      },
+      {
+        "name": "CentroAméricaTV",
+        "number": 661
+      },
+      {
+        "name": "Pasiones TV US",
+        "number": 662
+      },
+      {
+        "name": "UNIVERSO",
+        "number": 668
+      },
+      {
+        "name": "AYM Sports",
+        "number": 675
+      },
+      {
+        "name": "UniMas (Pacific)",
+        "number": 676
+      },
+      {
+        "name": "Univision Network (Pacific)",
+        "number": 677
+      },
+      {
+        "name": "Cine Latino US",
+        "number": 681
+      },
+      {
+        "name": "Cinema Dinamita",
+        "number": 683
+      }
+    ],
+    "Premium": [
+      {
+        "name": "MoviePlex",
+        "number": 149
+      },
+      {
+        "name": "Starz Encore",
+        "number": 150
+      },
+      {
+        "name": "Starz Encore Action",
+        "number": 152
+      },
+      {
+        "name": "Starz Encore Black",
+        "number": 158
+      },
+      {
+        "name": "Starz Encore Westerns",
+        "number": 160
+      },
+      {
+        "name": "IndiePlex",
+        "number": 167
+      },
+      {
+        "name": "RetroPlex",
+        "number": 168
+      },
+      {
+        "name": "HBO East",
+        "number": 301
+      },
+      {
+        "name": "HBO",
+        "number": 302
+      },
+      {
+        "name": "HBO Hits",
+        "number": 303
+      },
+      {
+        "name": "HBO Drama",
+        "number": 304
+      },
+      {
+        "name": "HBO Comedy",
+        "number": 306
+      },
+      {
+        "name": "HBO (Pacific)",
+        "number": 307
+      },
+      {
+        "name": "HBO Movies",
+        "number": 311
+      },
+      {
+        "name": "Cinemax HD",
+        "number": 319
+      },
+      {
+        "name": "Cinemax",
+        "number": 320
+      },
+      {
+        "name": "Cinemax (Pacific)",
+        "number": 322
+      },
+      {
+        "name": "Showtime Women",
+        "number": 335
+      },
+      {
+        "name": "Showtime Familyzone",
+        "number": 336
+      },
+      {
+        "name": "Showtime Next",
+        "number": 337
+      },
+      {
+        "name": "Paramount+ with Showtime HD",
+        "number": 339
+      },
+      {
+        "name": "Paramount+ with Showtime West",
+        "number": 340
+      },
+      {
+        "name": "SHO 2",
+        "number": 341
+      },
+      {
+        "name": "Showtime Showcase",
+        "number": 342
+      },
+      {
+        "name": "Showtime Extreme",
+        "number": 347
+      },
+      {
+        "name": "The Movie Channel",
+        "number": 350
+      },
+      {
+        "name": "The Movie Channel Extra",
+        "number": 352
+      },
+      {
+        "name": "Starz HD",
+        "number": 369
+      },
+      {
+        "name": "Starz West HD",
+        "number": 370
+      },
+      {
+        "name": "MGM+ HD",
+        "number": 372
+      },
+      {
+        "name": "MGM+ East",
+        "number": 373
+      },
+      {
+        "name": "MGM+ Hits",
+        "number": 374
+      },
+      {
+        "name": "MGM+ Marquee",
+        "number": 375
+      },
+      {
+        "name": "MGM+ Drive-In",
+        "number": 376
+      },
+      {
+        "name": "HBO East HD",
+        "number": 416
+      },
+      {
+        "name": "Starz Encore HD",
+        "number": 467
+      },
+      {
+        "name": "HBO Hits HD",
+        "number": 480
+      },
+      {
+        "name": "HBO Drama HD",
+        "number": 481
+      },
+      {
+        "name": "HBO Movies HD",
+        "number": 484
+      },
+      {
+        "name": "The Movie Channel HD",
+        "number": 515
+      },
+      {
+        "name": "SHO 2 HD",
+        "number": 517
+      }
+    ],
+    "Shopping": [
+      {
+        "name": "QVC",
+        "number": 5
+      },
+      {
+        "name": "HSN",
+        "number": 24
+      },
+      {
+        "name": "QVC2",
+        "number": 45
+      },
+      {
+        "name": "Jewelry Television",
+        "number": 49
+      },
+      {
+        "name": "QVC3",
+        "number": 79
+      },
+      {
+        "name": "QVC 2 HD",
+        "number": 391
+      },
+      {
+        "name": "HSN HD",
+        "number": 447
+      },
+      {
+        "name": "QVC HD",
+        "number": 471
+      },
+      {
+        "name": "QVC3 HD",
+        "number": 506
+      }
+    ],
+    "Movies": [
+      {
+        "name": "AMC",
+        "number": 47
+      },
+      {
+        "name": "ScreenPix",
+        "number": 154
+      },
+      {
+        "name": "ScreenPix Action",
+        "number": 155
+      },
+      {
+        "name": "ScreenPix Voices",
+        "number": 156
+      },
+      {
+        "name": "ScreenPix Westerns",
+        "number": 159
+      },
+      {
+        "name": "IFC",
+        "number": 164
+      },
+      {
+        "name": "SundanceTV",
+        "number": 165
+      },
+      {
+        "name": "TCM",
+        "number": 169
+      },
+      {
+        "name": "ReelzChannel",
+        "number": 176
+      },
+      {
+        "name": "Hallmark Family",
+        "number": 238
+      },
+      {
+        "name": "Hallmark Mystery",
+        "number": 256
+      },
+      {
+        "name": "TCM HD",
+        "number": 395
+      },
+      {
+        "name": "AMC HD",
+        "number": 429
+      },
+      {
+        "name": "AMC+",
+        "number": 454
+      },
+      {
+        "name": "IFC HD",
+        "number": 456
+      },
+      {
+        "name": "Hallmark Mystery HD",
+        "number": 468
+      }
+    ],
+    "Faith": [
+      {
+        "name": "Jewish Life TV",
+        "number": 239
+      },
+      {
+        "name": "Impact Network",
+        "number": 240
+      },
+      {
+        "name": "Daystar Television Network",
+        "number": 241
+      },
+      {
+        "name": "TBN",
+        "number": 242
+      },
+      {
+        "name": "Eternal Word Television Network",
+        "number": 243
+      },
+      {
+        "name": "BYUtv",
+        "number": 244
+      }
+    ]
+  }
+}

@@ -59,6 +59,7 @@ Over 200 built-in channel aliases, plus your own in JSON. Every setting and acti
 | `US_Spectrum-Tampa-Bay-All_lineup.json` | Spectrum Tampa Bay, all channels | US | ~410 |
 | `US_Spectrum-Tampa-Bay-No-Spanish_lineup.json` | Spectrum Tampa Bay, Spanish channels excluded | US | ~320 |
 | `US_Spectrum-Tampa-Bay-Spanish-Only_lineup.json` | Spectrum Tampa Bay, Spanish channels only | US | ~85 |
+| `US_Xfinity-Miami-All_lineup.json` | Comcast Xfinity Miami, all channels | US | ~329 |
 | `US_Combined_lineup.json` | US Combined (DIRECTV + DISH + Verizon) | US | ~465 |
 | `UK_Freeview_lineup.json` | Freeview | UK | ~160 |
 | `UK_SkyTV_lineup.json` | Sky TV | UK | ~175 |
