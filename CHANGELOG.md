@@ -2,6 +2,19 @@
 
 Newest first. Versions are calver Major.YY.DDDHHMM (UTC).
 
+## 1.26.3581154 (2026-12-24)
+
+This version needs Dispatcharr 0.34.0 or newer, as before.
+
+### Added
+
+- United States lineup `US_Xfinity-Miami-All_lineup.json`: Comcast Xfinity Miami, 329 channels, from the list Kyle1519 contributed in issue #42. The local stations match streams named by callsign, and one stream per station fills both the SD and the HD channel. Known limit: a stream for the ABC channel `WSVN-D2` can also be added to the FOX channel `WSVN`.
+- Dutch lineup `NL_ZIGGO_lineup.json`: Ziggo Digital TV, 269 television and radio channels, contributed on Discord.
+
+### Removed
+
+- The plugin no longer sends usage counts. Earlier versions sent the number of channels created and a random install id to a statistics server, and this was on by default. The reporting code and the setting "Share anonymous usage counts" are gone, and nothing replaces them. The server stopped accepting reports on 2026-12-23 and the data it had stored was deleted, so versions that are already installed no longer add anything to it. This answers the Plugin Hub audit (Dispatcharr/Plugins#722).
+
 ## 1.26.3532136 (2026-12-19)
 
 This version needs Dispatcharr 0.34.0 or newer, as before. It includes the fixes from 1.26.3531149, 1.26.3531955 and 1.26.3532016, which were not released on their own.
